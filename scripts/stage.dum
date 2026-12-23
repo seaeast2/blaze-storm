@@ -8,7 +8,7 @@ int screenY(int i) {
 	return 120+markerValue(0,i,2)/2;
 }
 
-// Only the first seven slots participate. A retry keeps the same route.
+// Only the first seven slots participate. Space is always the finale.
 void shuffleRoute() {
 	for (int i=0;i<8;i++)route[i]=i+1;
 	for (int i=6;i>0;i--) {
@@ -22,6 +22,8 @@ void shuffleRoute() {
 
 void loadStage() {
 	theme=levelID-1;
+	// Advance projectile difficulty independently of map order, HP and lethal fields.
+	attackTier=stage+2;
 	sceneOpen(levelID,256,256);
 	director=-1;
 	lastWave=0;
@@ -90,9 +92,11 @@ void moveEnemies() {
 		// Fly in from beyond the upper edge. The editor marker is the
 		// first waypoint, where the maneuver and firing clocks start.
 		if (ey[i]<waypointY[i]) {
+			prevY[i]=ey[i];
 			ey[i]=min(waypointY[i],ey[i]+3);
 			continue;
 		}
+		int oldX=ex[i],oldY=ey[i];
 		int a=eage[i]+1;
 		eage[i]=a;
 		ey[i]=waypointY[i]+(etype[i]==4?a/2:a*3/2);
@@ -113,14 +117,22 @@ void moveEnemies() {
 			ex[i]=ebase[i]+waveSin(a*3,30);
 			if (a>180)ey[i]+=(a-180)*2;
 		}
+		if (surfaceUnit(etype[i])==0) {
+			// Two ticks smooth out alternating whole-pixel steps on slow dives.
+			int dx=ex[i]-prevX[i],dy=ey[i]-prevY[i];
+			prevX[i]=oldX;
+			prevY[i]=oldY;
+			// Match the model's 5/8 depth projection, even at sharp reversals.
+			if (dx!=0||dy!=0)flightTurn[i]=direction(dx*5,dy*8);
+		}
 		if (ey[i]>=24&&ey[i]<150) {
 			if (etype[i]==4) {
-				if (a%50==0)circle(ex[i],ey[i],7+stage,a,2,rgb(185,103,255),0);
-				if (stage>=3&&a==79)launchMissile(ex[i],ey[i]);
-			} else if (a%54==35) {
-				int n=stage>=3&&etype[i]>=2?3:1;
-				if (stage>=6&&etype[i]==3)n=5;
-				if (stage>=2&&etype[i]==3&&a==35&&eloot[i]>0)launchMissile(ex[i],ey[i]);
+				if (a%50==0)circle(ex[i],ey[i],7+attackTier,a,2,rgb(185,103,255),0);
+				if (attackTier>=3&&a==79)launchMissile(ex[i],ey[i]);
+			} else if (a%48==30) {
+				int n=etype[i]>=2||attackTier>=5?3:1;
+				if (attackTier>=6&&etype[i]==3)n=5;
+				if (etype[i]==3&&a==30&&eloot[i]>0)launchMissile(ex[i],ey[i]);
 				fan(ex[i],ey[i],n,18,2,rgb(255,171,20),0);
 			}
 		}

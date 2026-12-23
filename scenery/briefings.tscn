@@ -1,0 +1,155 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Texture2D" path="res://scenery/briefings.res" id="1_kwr7a"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_n2ao2"]
+shading_mode = 0
+albedo_texture = ExtResource("1_kwr7a")
+texture_filter = 0
+texture_repeat = false
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_tttul"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 59, 0, 0, 128, 59, 0, 0, 254, 62, 0, 0, 128, 59, 0, 0, 254, 62, 0, 0, 124, 62, 0, 0, 128, 59, 0, 0, 124, 62),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_48tyk"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 1, 63, 0, 0, 128, 59, 0, 0, 127, 63, 0, 0, 128, 59, 0, 0, 127, 63, 0, 0, 124, 62, 0, 0, 1, 63, 0, 0, 124, 62),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_54pem"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 59, 0, 0, 130, 62, 0, 0, 254, 62, 0, 0, 130, 62, 0, 0, 254, 62, 0, 0, 254, 62, 0, 0, 128, 59, 0, 0, 254, 62),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_wrb0f"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 1, 63, 0, 0, 130, 62, 0, 0, 127, 63, 0, 0, 130, 62, 0, 0, 127, 63, 0, 0, 254, 62, 0, 0, 1, 63, 0, 0, 254, 62),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_3n45b"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 59, 0, 0, 1, 63, 0, 0, 254, 62, 0, 0, 1, 63, 0, 0, 254, 62, 0, 0, 63, 63, 0, 0, 128, 59, 0, 0, 63, 63),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_iy827"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 1, 63, 0, 0, 1, 63, 0, 0, 127, 63, 0, 0, 1, 63, 0, 0, 127, 63, 0, 0, 63, 63, 0, 0, 1, 63, 0, 0, 63, 63),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_n6m2k"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 128, 59, 0, 0, 65, 63, 0, 0, 254, 62, 0, 0, 65, 63, 0, 0, 254, 62, 0, 0, 127, 63, 0, 0, 128, 59, 0, 0, 127, 63),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_g17pt"]
+_surfaces = [{
+"aabb": AABB(-16, -4, 0, 32, 16, 1e-05),
+"attribute_data": PackedByteArray(0, 0, 1, 63, 0, 0, 65, 63, 0, 0, 127, 63, 0, 0, 65, 63, 0, 0, 127, 63, 0, 0, 127, 63, 0, 0, 1, 63, 0, 0, 127, 63),
+"format": 34359742481,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 2, 0, 3, 0),
+"material": SubResource("StandardMaterial3D_n2ao2"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 128, 193, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 64, 65, 0, 0, 0, 0, 0, 0, 128, 65, 0, 0, 128, 192, 0, 0, 0, 0, 0, 0, 128, 193, 0, 0, 128, 192, 0, 0, 0, 0)
+}]
+
+[node name="Briefings" type="Node3D"]
+
+[node name="Radio0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -128, -4)
+mesh = SubResource("ArrayMesh_tttul")
+
+[node name="Radio1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, -128, -4)
+mesh = SubResource("ArrayMesh_48tyk")
+
+[node name="Radio2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 96, -128, -4)
+mesh = SubResource("ArrayMesh_54pem")
+
+[node name="Radio3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 144, -128, -4)
+mesh = SubResource("ArrayMesh_wrb0f")
+
+[node name="Radio4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 192, -128, -4)
+mesh = SubResource("ArrayMesh_3n45b")
+
+[node name="Radio5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 240, -128, -4)
+mesh = SubResource("ArrayMesh_iy827")
+
+[node name="Radio6" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 288, -128, -4)
+mesh = SubResource("ArrayMesh_n6m2k")
+
+[node name="Radio7" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 336, -128, -4)
+mesh = SubResource("ArrayMesh_g17pt")

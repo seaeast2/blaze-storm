@@ -6,8 +6,11 @@ from math import cos, sin, pi
 bank = Path(__file__).resolve().parents[1] / "assets/fleet.bin"
 data = bank.read_bytes()
 end = 0
-for _ in range(8):
+for model_id in range(8):
     nv, nf = unpack_from("<HH", data, end)
+    if model_id == 7:
+        player = [unpack_from("<hhh", data, end+4+i*6) for i in range(nv)]
+        player_faces = data[end+4+nv*6:end+4+nv*6+nf*8]
     end += 4 + nv*6 + nf*8
 assert end <= len(data)
 out = bytearray(data[:end])
@@ -134,4 +137,19 @@ for paint,heavy in [(0xe6ae52,False),(0xe6ae52,True),(0x8fae48,True)]:
 for heavy in (False, True):
     turret(39,heavy)
     save_mesh()
+# 29..32 left, 33..36 right. Yaw 8 maps local -X to screen right.
+for side in (-1, 1):
+    for step in range(1, 5):
+        angle = side * step * 8 * pi / 180
+        c, s = cos(angle), sin(angle)
+        out.extend(pack("<HH", len(player), len(player_faces)//8))
+        for x, y, z in player:
+            out.extend(pack("<hhh", round(c*x-s*y), round(s*x+c*y), z))
+        out.extend(player_faces)
+# Keep the separately baked boss models when rebuilding the common fleet.
+offset = 0
+for _ in range(37):
+    nv, nf = unpack_from("<HH", data, offset)
+    offset += 4 + nv*6 + nf*8
+out.extend(data[offset:])
 bank.write_bytes(out)

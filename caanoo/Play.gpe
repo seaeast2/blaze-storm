@@ -1,0 +1,10 @@
+#!/bin/sh
+cd /mnt/sd/game/blaze-storm 2>/dev/null || cd "$(dirname "$0")" || exit 1
+for lib in libglport.so.0 libopengles_lite.so; do
+    if [ ! -r "/usr/lib/$lib" ] && [ ! -r "/lib/$lib" ]; then
+        export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}./lib"
+        break
+    fi
+done
+./blaze-storm.gpe
+cd /usr/gp2x && exec ./gp2xmenu

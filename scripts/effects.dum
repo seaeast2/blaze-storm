@@ -5,6 +5,9 @@ void veil(int x,int y,int w,int h,int color,int opacity) {
 void glow(int x,int y,int rx,int ry,int color,int opacity) {
 	canvasOp(8,x-rx,y-ry,2*rx+1,2*ry+1,color|(opacity<<16));
 }
+void softOval(int x,int y,int rx,int ry,int color,int opacity) {
+	canvasOp(9,x-rx,y-ry,2*rx+1,2*ry+1,color|(opacity<<16));
+}
 void shade(int x,int y,int rx,int ry,int opacity) {
 	canvasOp(9,x-rx,y-ry,2*rx+1,2*ry+1,rgb(4,6,24)|(opacity<<16));
 }
@@ -47,32 +50,85 @@ void drawHazards() {
 	}
 }
 
+void forestClouds() {
+	// One passing bank every 5.5 seconds. Alternate sides of the valley.
+	int pass=clock/110,age=clock%110;
+	int speed=6+pass%3,y=age*speed-50;
+	if (y>305)return;
+	int side=pass%2==0?1:-1;
+	int x=160-side*(80+waveSin(pass*93,36)-age/3);
+	int mist=rgb(195,223,239),white=rgb(246,252,255);
+	softOval(x,y,62,18,mist,48);
+	softOval(x-side*28,y-7,31,18,white,74);
+	softOval(x+side*6,y-10,34,25,white,92);
+	softOval(x+side*33,y+2,24,13,white,68);
+	softOval(x+side*47,y-32,27,7,mist,49);
+}
+
+void lavaVent() {
+	int cycle=clock/54,age=clock%54;
+	if (age>=42)return;
+	int seed=noiseValue(cycle+913)&2147483647;
+	int x=95+seed%131,y=83+(seed/256)%92+age/3;
+	int heat=min(10,min(age,42-age));
+	int fire=rgb(255,74,12),hot=rgb(255,176,54);
+	glow(x,y,27,11,fire,heat*17);
+	softOval(x,y,15,4,hot,heat*18);
+	for (int j=0;j<9;j++) {
+		int a=age-9-j%5;
+		int span=17+((seed>>(j*2))&7);
+		if (a<0||a>span+3)continue;
+		int vx=(j*5%9)-4,u=x+vx*min(a,span)/2;
+		if (a>=span) {
+			glow(u,y,5+a-span,3,fire,42*(span+4-a));
+			continue;
+		}
+		int height=a*(span-a)/3,v=y-height;
+		if (absval(u-px)<17&&absval(v-py)<17)continue;
+		if (j%3==0) {
+			int r=3+height/20;
+			softOval(u,y,r+2,3,rgb(22,8,20),116);
+			oval(u,v,r,r-1,rgb(46,21,33));
+			line(u-r+1,v,u,v+r-2,rgb(191,53,21));
+			line(u,v+r-2,u+r-1,v+1,fire);
+		} else {
+			int tail=v+(span-2*a)/3;
+			line(u-vx/2,tail,u,v,fire);
+			line(u,v,u+1,v+1,hot);
+			glow(u,v,5,6,fire,108);
+		}
+	}
+}
+
 void lightPass() {
 	int cyan=rgb(38,178,255), amber=rgb(255,108,24);
 	// Rim shadows separate the hulls from the textured landscape.
 	shade(px+4,py+12,17,6,155);
-	for (int i=0; i<22; i++) if (ehp[i]>0) {
-		if (tanks.items[i]!=null) {
-			int footprint=tanks.items[i].size;
-			shade(ex[i]+footprint/3,ey[i]+footprint/3,footprint*3/4,footprint/2,118);
-			continue;
-		}
-		int r=etype[i]>=5?22:11;
-		shade(ex[i]+4,ey[i]+r,r,5,160);
+	for (int i=0; i<22; i++) if (ehp[i]>0&&tanks.items[i]!=null) {
+		int footprint=tanks.items[i].size;
+		shade(ex[i]+footprint/3,ey[i]+footprint/3,footprint*3/4,footprint/2,118);
 	}
 	if (burst>0)veil(0,0,320,240,cyan,burst*3);
 	if (beam>0)veil(boltX-14,0,28,240,rgb(241,14,69),beam>18?55:132);
 
 	int power=165+waveSin(clock*16,42);
 	for (int side=-1; side<=1; side++) if (side!=0) {
-		glow(px+side*5,py+11,6,12,cyan,power);
-		glow(px+side*5,py+11,3,7,rgb(116,233,255),221);
+		int exhaustY=py+11+side*playerRoll/2;
+		glow(px+side*5,exhaustY,6,12,cyan,power);
+		glow(px+side*5,exhaustY,3,7,rgb(116,233,255),221);
 	}
 	if (charge>0)glow(px,py,14+charge/4,15+charge/4,cyan,65+charge*2);
 	for (int i=0; i<22; i++) if (ehp[i]>0) {
-		int r=etype[i]>=5?25:12;
+		if (etype[i]>=5)continue;
+		int r=12;
 		glow(ex[i],ey[i],r,r,eflash[i]>0?65535:amber,eflash[i]>0?202:72);
-		if (tanks.items[i]==null)glow(ex[i],ey[i]-7,5,9,etype[i]==2?rgb(185,72,255):amber,power);
+		if (tanks.items[i]==null) {
+			int tint=etype[i]==2?rgb(185,72,255):amber;
+			if (etype[i]<5&&surfaceUnit(etype[i])==0) {
+				int turn=flightTurn[i],size=enemySize(etype[i]);
+				glow(ex[i]-axis(turn)*size/13,ey[i]-axis(turn+4)*size*5/104,5,5,tint,power);
+			} else glow(ex[i],ey[i]-7,5,9,tint,power);
+		}
 		if (emark[i]>0)glow(ex[i],ey[i],r+5,r+5,cyan,94);
 	}
 	for (int i=0; i<laserEnd; i++) if (lasers[i/56].ldamage[i%56]>0)

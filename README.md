@@ -15,6 +15,14 @@ dumlet-studio editor .
 - 게임은 별도 SDL 창에서 실행된다. 방향키로 이동하고 Z 또는 Enter로 사격과 확인, R로 주무기 전환, X로 록온, C로 노바, I로 정밀 이동, Esc로 일시정지, Q로 종료한다.
 - 터미널에서는 `make run`, `make level-run STAGE=3`을 사용한다. 빌드 실패 원인은 Godot 출력 또는 `make pc`에서 확인한다. PC 창은 기본 3배(960×720)로 표시하며 `SDL12COMPAT_WINDOW_SCALING=2 make run`으로 2배로 열 수 있다. PC는 GLES 1.1을 먼저 요청하며 `STUDIO_CPU=1 make run`으로 소프트웨어 렌더러를 선택할 수 있다.
 
+## 언어와 진행
+
+처음 실행하면 한국어로 표시한다. 타이틀 또는 일시정지 화면에서 방향키 좌우로 한국어와 영어를 전환하면 선택이 `blaze.cfg`에 저장된다. [구역 사이 무전](previews/briefings.png)은 다음 목적지에 맞춰 7초 동안 표시하며 A(PC에서는 Z 또는 Enter)로 바로 출격한다. 엔딩도 [한국어](previews/ending_ko.png)와 [영어](previews/ending_en.png)를 지원한다.
+
+목숨은 3개로 시작하고 다음 구역으로 이어진다. + 아이템은 목숨을 하나 보충하며 최대 3개까지 보유한다. 게임 오버가 되면 3초 후 타이틀로 돌아가며 새 게임은 첫 구역부터 시작한다.
+
+한국어 번역은 `assets/localization.json`에서 편집한다. 새 글자를 추가하면 Pillow 환경에서 `python3 tools/localize.py /path/to/NanumGothic.ttf`로 `assets/font12.bin`을 갱신한다. [나눔고딕 글꼴 고지](KO-FONT-LICENSE.txt)를 두 배포 패키지에 포함한다.
+
 ## 배경음악
 
 | 곡 | 재생 구간 | BPM |
@@ -37,7 +45,7 @@ dumlet-studio editor .
 
 - `blaze.dum`은 사용 중인 마지막 슬롯까지만 탄환과 불꽃을 순회한다. 적탄은 첫 빈 슬롯부터 채우고 아군 탄환은 화면에 진입한 적을 대상으로 원래 순서대로 충돌을 검사한다. 적탄 236개, 아군 탄환 112개, 불꽃 96개까지 표시한다.
 - `scripts/units.dum`의 제네릭 `Slots<T>`에 객체를 넣을 때는 `put`, 지울 때는 `remove`를 호출한다. 순회 범위는 `end`로 관리한다.
-- 숲의 나무는 양쪽을 각각 세 구간으로 나눠 카메라 밖의 메시를 제외한다. 배경 전체는 DUV1의 최대 64개 표면 중 62개를 사용한다.
+- 도시의 빌딩과 고가도로, 숲의 작은 나무와 그림자는 지형 텍스처에 그려 넣는다. 폐허 도시에서는 바다 위에 기울어진 건물 7채를 배치한다. `tools/bake_scenery.gd`에 `-- --city`, `-- --ruins`, `-- --forest`, `-- --briefings` 중 하나를 전달하면 해당 배경만 다시 생성한다. 구역 사이 삽화를 포함해 DUV1 표면 61개와 텍스처 16개를 사용한다.
 - 카누의 DSP 출력은 22,050Hz, 16비트 스테레오다. 원본 모노 음원을 양쪽 채널로 내보낸다. 1초 이상 재생할 데이터가 쌓이면 디코더가 잠시 쉬어 게임에 CPU 시간을 돌려준다.
 
 ### 실기 측정 기록
@@ -116,10 +124,15 @@ F5와 `make run`은 새 게임마다 1~7번 맵을 중복 없이 섞는다. 재�
 - 재질은 불투명 StandardMaterial3D와 256×256 알베도 텍스처를 사용한다. `tools/bake_scenery.gd`는 생성 원본이며 다시 실행하면 개별 배경 씬을 덮어쓴다. 일반 빌드에서는 실행하지 않는다.
 - `blaze.dum`은 게임 진행과 전투, `scripts/stage.dum`은 마커와 웨이브, `scripts/display.dum`은 카메라와 화면, `scripts/effects.dum`은 알파 합성과 발광을 담당한다. 게임 진입점은 `project.json`의 entry이고 `scripts/*.dum`은 함께 컴파일된다. 노드에 부착하는 클래스는 별도 `actors/`에 둔다.
 - `tools/studio_play.gd`는 편집기에서 PC 플레이어를 실행한다. 카누는 컴파일된 VM, 액터, 레벨, 메시, 텍스처 데이터를 읽는다.
-- 적 기체와 보스의 기본 모델은 원본 Blaze Storm의 GAssetVault POLYGON Sci-Fi Space 기체 7종에서 변환했다. 플레이어는 원본의 절차적 기체를 사용한다. 배경 정거장은 같은 팩의 SM_Ship_Station_05와 SM_Ship_Station_06에서 변환했다.
+- 적 기체는 GAssetVault의 Synty Studios POLYGON Sci-Fi Space 팩에서 변환했다. 플레이어는 원본의 절차적 기체를 사용한다. 배경 정거장은 같은 팩의 SM_Ship_Station_05와 SM_Ship_Station_06에서 변환했다.
+- [보스 8종 미리보기](previews/bosses.png)는 바다부터 우주까지 맵 번호 순서로 배치했다. 보스 모델 37~44는 각각 SM_Ship_Cruiser_03, Bomber_01, Fighter_Heavy_02, Stealth_04, Bomber_03, Cruiser_01, Stealth_05, Bomber_02를 사용한다. 각 파일의 공통 접두어는 `SM_Ship_`이다.
+- 보스를 다시 생성하려면 Pillow 환경에서 `python3 tools/build_bosses.py <GLB 폴더> <libmeshoptimizer.so.0.20 경로>`를 실행한다. 일반 빌드는 변환된 `assets/fleet.bin`만 사용한다.
 
-- `tools/build_fleet.py`는 기존 8개 모델 뒤에 맵별 전용 모델 16개와 차체·포탑 5개를 생성한다. 사구는 지형 생성 도구에 `-- --desert`를 전달해 단독으로 다시 만들 수 있다. 지형의 높이 함수를 변경할 때는 `scripts/ground.dum`의 `sandHeight()`에도 같은 식을 적용한다. `scripts/combat.dum`에서 미사일, 레이저, 전격과 예고 시간을 조절한다.
+- `tools/build_fleet.py`는 기존 8개 모델 뒤에 맵별 전용 모델 16개와 차체·포탑 5개, 플레이어 롤 모델 8개를 생성한다. 모델 29~32는 왼쪽, 33~36은 오른쪽으로 각각 8도씩 최대 32도까지 기울어진다.
+- 사구는 지형 생성 도구에 `-- --desert`를 전달해 단독으로 다시 만들 수 있다. 지형의 높이 함수를 변경할 때는 `scripts/ground.dum`의 `sandHeight()`에도 같은 식을 적용한다. `scripts/combat.dum`에서 미사일, 레이저, 전격과 예고 시간을 조절한다.
 
 ## 카누로 내보내기
 
 `make link-package`로 SD용 `dist/blaze-storm-dumlet.zip`과 Dumlet Link용 `dist/link.zip`을 생성한다. `make deploy`는 전송 후 실행하고 `make deploy-only`는 설치만 한다. 앱 ID는 원본 게임과 같은 `blaze-storm`이다.
+
+SD 배포판은 ZIP 안의 `GAME` 폴더를 SD 카드 최상위에 복사한다. 카누 메뉴 등록 파일과 아이콘, 배너, 실행 스크립트는 `caanoo/`에 있다. 배포용 빌드는 Studio SDK의 OpenGL ES 라이브러리를 포함하므로 SDK가 설치된 Studio 경로를 지정한다. 이 작업 환경에서 배경 필터를 적용한 빌드는 `make link-package STUDIO="$HOME/works/dumlet-studio" BLAZE_PLAYER=build/filter/linear.gpe`로 생성한다. 별도 플레이어를 지정하지 않으면 Studio 기본 플레이어를 사용한다.

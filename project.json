@@ -17,9 +17,10 @@
   ],
   "scenery": "scenery.tscn",
   "required": 8,
-  "models": 29,
+  "models": 45,
   "editor_preview": false,
   "bank": "fleet.bin",
+  "licenses": ["KO-FONT-LICENSE.txt"],
   "save": "blaze.sav",
   "prefs": "blaze.cfg"
 }

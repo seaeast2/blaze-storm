@@ -314,7 +314,130 @@ func desert():
 	root.free()
 
 # Four terrestrial routes share an atlas. Each bank stays below the 4096 vertex limit.
+func night_city():
+	var city=Image.create(256,256,false,Image.FORMAT_RGB8)
+	var lights=RandomNumberGenerator.new()
+	lights.seed=2702
+	var roofs=[Color("233956"),Color("173657"),Color("333358"),Color("194361")]
+	var lamps=[Color("429fbf"),Color("ea9b55"),Color("8c88cc")]
+	city.fill(Color("091328"))
+	# Draw blocks back to front, leaving alleys and pools of street light.
+	for row in 16:
+		for col in 16:
+			var x=col*16
+			var y=row*16
+			var lamp=lamps[lights.randi_range(0,2)]
+			city.fill_rect(Rect2i(x,y,16,1),lamp*0.32)
+			city.fill_rect(Rect2i(x,y,1,16),Color("193857"))
+			for j in 4:
+				if lights.randf()<0.12:continue
+				var u=x+2+(j%2)*7
+				var v=y+2+(j/2)*7
+				var w=lights.randi_range(4,6)
+				var h=lights.randi_range(3,5)
+				var rise=mini(v,lights.randi_range(2,6))
+				var roof=roofs[lights.randi_range(0,3)]
+				city.fill_rect(Rect2i(u+1,v+1,w,h+rise),Color("060c1e"))
+				city.fill_rect(Rect2i(u,v-rise,w,h+rise),Color("101934"))
+				for floor_y in range(v+h-rise,v+h,2):
+					for window in range(u,u+w,2):
+						if lights.randf()<0.62:
+							city.set_pixel(window,floor_y,lamp*lights.randf_range(0.48,0.95))
+				city.fill_rect(Rect2i(u,v-rise,w,h),roof)
+				city.fill_rect(Rect2i(u,v-rise,w,1),roof*1.5)
+				city.fill_rect(Rect2i(u+1,v-rise+1,2,2),roof*0.6)
+	# The lower diagonal road passes beneath a winding elevated expressway.
+	for road in 2:
+		for y in 256:
+			var center=roundi(128+0.84*(y-150)) if road==0 else roundi(128+30*sin(y*0.038+0.6))
+			for offset in range(-5,9):
+				var x=center+offset
+				if x<0 or x>=256:continue
+				var c=Color("202944")
+				if offset>5:c=city.get_pixel(x,y)*0.28
+				elif abs(offset)==5:c=Color("102037")
+				elif abs(offset)==4:c=Color("397c99") if road==0 else Color("bb6d39")
+				elif offset==0:c=Color("58607a")
+				elif abs(offset)==2 and lights.randf()<0.13:
+					c=Color("8dcde3") if offset<0 else Color("ed653d")
+				city.set_pixel(x,y,c)
+	return material(city,"terrain_2")
+
+# Waterline X/Y, exposed height, horizontal lean and compass angle.
+const RUINS = [
+	[-10,1,5.8,0.48,-0.3], [9,10,7.3,-0.58,0.42],
+	[-6,19,4.7,-0.46,0.24], [12,27,4.3,0.61,-0.52],
+	[-11,34,7.8,0.62,0.32], [5,42,5.4,-0.52,-0.31],
+	[-5,53,6.1,0.49,-0.45]
+]
+
+func drowned_city():
+	var sea=Image.create(256,256,false,Image.FORMAT_RGB8)
+	for y in 256:
+		for x in 256:
+			var swell=n(x*0.63,y*1.8)
+			var ripple=n(x*1.5,y*6.5+8*swell)
+			var c=Color("081b34").lerp(Color("217585"),swell*0.72+ripple*0.26)
+			c+=Color("56969f")*maxf(0,ripple-0.64)*1.8
+			var point=Vector2((x+0.5)*84/256-42,80-(y+0.5)*96/256)
+			for t in RUINS:
+				var d=point-Vector2(t[0],t[1])
+				if d.length_squared()>60:continue
+				var local=d.rotated(-t[4])
+				var edge=Vector2(local.x*0.75,local.y).length()+0.75*(ripple-0.5)
+				if (d-Vector2(1.2,-1.6)).length()<3.0:c*=0.56
+				if edge<3.4:c=c.lerp(Color("388e90"),0.36)
+				if absf(edge-1.83)<0.27 or absf(edge-2.6)<0.13:
+					c=c.lerp(Color("b0ede3"),ripple*0.93)
+			sea.set_pixel(x,y,c)
+	return material(sea,"terrain_4")
+
+func ruined_concrete():
+	var img=Image.create(256,256,false,Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 256:
+			var grime=n(x*4,y*3)
+			var c=Color("889396")*(0.55+grime*0.55)
+			if x<64:
+				if x%10<7 and y%7<5:c=Color("152637")*(0.5+grime)
+				if y%7==5:c=Color("3c4651")
+				if grime>0.65:c=c.lerp(Color("994e2c"),0.65)
+			elif x<128:
+				if x%16<2 or y%16<2:c*=0.46
+			else:c*=0.44
+			img.set_pixel(x,y,c)
+	return material(img,"ruined_concrete")
+
+func sunken_towers(root):
+	for t in RUINS:
+		var start=vertices.size()
+		var h=t[2]
+		var z=Vector3.BACK
+		var a=Vector3(-1.55,1.25,h)
+		var b=Vector3(1.55,1.25,h)
+		var c=Vector3(1.55,-1.25,h)
+		var d=Vector3(-1.55,-1.25,h)
+		var depth=z*(h+2)
+		face(a-depth,b-depth,b,a,0)
+		face(b-depth,c-depth,c,b,0)
+		face(c-depth,d-depth,d,c,0)
+		face(d-depth,a-depth,a,d,0)
+		face(a,b,c,d,1)
+		# Broken upper floors, exposed uprights and a collapsed slab.
+		block(Vector3(-0.62,0.35,h+0.47),Vector3(1.8,1.75,0.94),1)
+		block(Vector3(-0.94,0.52,h+1.15),Vector3(1.13,1.3,0.45),2)
+		block(Vector3(0.8,-0.53,h+0.17),Vector3(1.1,1.14,0.35),1,0.34)
+		for j in 4:
+			var height=0.6+0.45*((j+int(h))%3)
+			block(Vector3(1.36 if j<2 else -1.36,1.1 if j%2 else -1.1,h+height/2),Vector3(0.16,0.17,height),2)
+		for i in range(start,vertices.size()):
+			var p=vertices[i].rotated(Vector3.UP,t[3]).rotated(z,t[4])
+			vertices[i]=p+Vector3(t[0],t[1],-12)
+	attach(root,"SunkenTowers",Vector3.ZERO,mesh_resource(ruined_concrete()))
+
 func terrain_map(s):
+	if s==4:return drowned_city()
+	if s==2:return night_city()
 	var img=Image.create(256,256,false,Image.FORMAT_RGB8)
 	for y in 256:
 		for x in 256:
@@ -322,15 +445,6 @@ func terrain_map(s):
 			var p=n(2*x,2*y)
 			var c=Color("15253f")
 			match s:
-				2,4:
-					var road=x%20<4 or y%24<4
-					var lamp=Color("ff9135") if s==4 else Color("32ceff")
-					c=Color("172236") if road else Color("36516b")*(0.52+0.6*p)
-					if x%20==2 or y%24==2:c+=lamp*(0.28+0.45*p)
-					if not road and (x%5==0 or y%6==0):c*=0.48
-					if s==4:
-						c=c.lerp(Color("663933")*p,0.67)
-						if f>0.58:c+=Color("fe5521")*(f-0.58)*2.8
 				5:
 					c=Color("072224").lerp(Color("6ec133"),pow(p,2)*f*1.9)
 					if abs(x-126-13*sin(y*0.042)-12*f)<5:c=Color("138998")*(0.55+0.55*p)
@@ -338,6 +452,7 @@ func terrain_map(s):
 					c=Color("1648a4").lerp(Color("74cbff"),float(y)/256)
 					c=c.lerp(Color("e0f7ff"),clampf((f+0.3*p-0.55)*3.7,0,1))*0.78
 			img.set_pixel(x,y,c)
+	if s==5:paint_forest(img)
 	return material(img,"terrain_%d"%s)
 
 func terrain_sector(s):
@@ -353,26 +468,11 @@ func terrain_sector(s):
 			var h=rng.randf_range(2.4,7.4)
 			var a=rng.randf_range(-0.38,0.38)
 			match s:
-				2,4:
-					if s==4:h*=0.35
-					else:a=0
-					var k=0 if s==2 else 4
-					block(Vector3(x,y,h/2-2),Vector3(3.6,4.4,h+4),k+2,a)
-					block(Vector3(x,y,h),Vector3(3.8,4.6,0.28),k,a)
-					if s==2:
-						block(Vector3(x,y,h+0.25),Vector3(2.9,3.6,0.22),k+1)
-						block(Vector3(x+side,y,h+1),Vector3(0.12,0.12,2),k+3)
-					else:
-						for j in 4:
-							block(Vector3(x+side*1.45,y+j-1.5,h+0.8),Vector3(0.4,0.5,rng.randf_range(1.5,4)),k+1,a)
-						block(Vector3(x-side*3,y,-1),Vector3(2.4,1.8,2.4),k,a*2)
+				4:
+					for j in 4:rng.randf()
 				5:
-					for j in 5:
-						var pos=Vector3(x+side*(j%3-0.5)*2,y+(j%2)*2,h*0.55+rng.randf_range(-1,1))
-						block(pos-Vector3.BACK*2,Vector3(0.45,0.45,4),5)
-						for b in 2:
-							var w=2.8-b*1.2
-							block(pos+Vector3.BACK*b,Vector3(w,w,1.65),8+b,a+0.6*b)
+					# Keep the next sector's seeded layout stable.
+					for j in 5:rng.randf()
 				7:
 					if i%2==0:
 						block(Vector3(x,y,1),Vector3(2,5,1.8),8,a)
@@ -380,12 +480,9 @@ func terrain_sector(s):
 						for j in [-1,1]:
 							block(Vector3(x+j*3.1,y,2),Vector3(0.7,2.5,0.7),9,a)
 							block(Vector3(x+j*3.1,y-1.4,2),Vector3(0.6,0.5,0.55),11,a)
-			# Preserve the tree order, but cull distant groups independently.
-			if s==5 and i in [2,5,9]:
-				var label=("West" if side<0 else "East")+str(i)
-				attach(root,label,Vector3.ZERO,mesh_resource(foliage))
-		if s!=5:
+		if s==7:
 			attach(root,"West" if side<0 else "East",Vector3.ZERO,mesh_resource(atlas))
+	if s==4:sunken_towers(root)
 	if s==7:
 		var ring=wheel(2,20)
 		attach(root,"AerialGate",Vector3(-7,13,0),ring)
@@ -395,28 +492,80 @@ func terrain_sector(s):
 	assert(ResourceSaver.save(scene,OUT+"sector_%d.tscn"%s)==OK)
 	root.free()
 
-var foliage
-func forest_map():
-	var img=Image.create(256,256,false,Image.FORMAT_RGB8)
-	for y in 256:
-		for x in 256:
-			var k=(x>>6)+4*(y>>6)
-			var c=Color("643c23") if k==5 else Color("1c673f") if k==8 else Color("60ab36")
-			img.set_pixel(x,y,c*(0.42+1.0*n(4*x,4*y)))
-	return material(img,"canopy")
+# Bake small, sunlit crowns into the ground so they scroll at terrain depth.
+func paint_forest(img):
+	var trees=RandomNumberGenerator.new()
+	trees.seed=5091
+	var ground=img.duplicate()
+	var shades=[Color("207244"),Color("408e3e"),Color("70a63c"),Color("217e59")]
+	for i in 5200:
+		var x=trees.randi_range(0,255)
+		var y=trees.randi_range(0,255)
+		if n(x*0.36,y*0.36)<trees.randf_range(0.15,0.59):continue
+		var r=trees.randf_range(1.25,3.15)
+		var leaf=shades[trees.randi_range(0,3)]*trees.randf_range(0.75,1.08)
+		for dy in range(-3,6):
+			for dx in range(-3,6):
+				var u=x+dx
+				var v=y+dy
+				if u<0 or v<0 or u>=256 or v>=256:continue
+				var base=ground.get_pixel(u,v)
+				if base.b>base.g:continue
+				var d=Vector2(dx,dy).length()/r
+				if d<0.88+0.25*n(u*7,v*7):
+					var light=1.15-0.38*d-0.32*(dx+dy)/r
+					img.set_pixel(u,v,leaf*light*trees.randf_range(0.88,1.12))
+				elif Vector2(dx-1,dy-1.5).length()<r:
+					img.set_pixel(u,v,img.get_pixel(u,v).lerp(Color("072720"),0.55))
+
+func briefings():
+	var img=Image.load_from_file("res://assets/briefings.png")
+	img.convert(Image.FORMAT_RGB8)
+	img.resize(256,256,Image.INTERPOLATE_LANCZOS)
+	var mat=material(img,"briefings")
+	var root=Node3D.new()
+	root.name="Briefings"
+	# At a distance of 24 the camera sees 32 x 24 units (10 pixels per unit).
+	for i in 8:
+		face(Vector3(-16,12,0),Vector3(16,12,0),Vector3(16,-4,0),Vector3(-16,-4,0),0)
+		var u=(i%2)*128
+		var v=(i/2)*64
+		uv=PackedVector2Array([Vector2(u+1,v+1)/256,Vector2(u+127,v+1)/256,
+			Vector2(u+127,v+63)/256,Vector2(u+1,v+63)/256])
+		attach(root,"Radio%d"%i,Vector3(i*48,-128,-4),mesh_resource(mat))
+	var scene=PackedScene.new()
+	assert(scene.pack(root)==OK)
+	assert(ResourceSaver.save(scene,OUT+"briefings.tscn")==OK)
+	root.free()
 
 func _initialize():
 	rng.seed=1014
 	noise.seed=903
 	noise.frequency=0.055
 	noise.fractal_octaves=5
+	if "--briefings" in OS.get_cmdline_user_args():
+		briefings()
+		quit()
+		return
+	if "--ruins" in OS.get_cmdline_user_args():
+		terrain_sector(4)
+		quit()
+		return
+	if "--city" in OS.get_cmdline_user_args():
+		terrain_sector(2)
+		quit()
+		return
+	if "--forest" in OS.get_cmdline_user_args():
+		terrain_sector(5)
+		quit()
+		return
 	desert()
 	if "--desert" in OS.get_cmdline_user_args():
 		quit()
 		return
 	atlas=hull_map()
+	briefings()
 	for s in [0,1,3]:sector(s)
-	foliage=forest_map()
 	for s in [2,4,5,7]:
 		# Preserve the existing city and forest layouts from the original bake.
 		if s==4:

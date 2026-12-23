@@ -2,7 +2,7 @@ import refcnt;
 
 // Blaze Storm game rules ported to Dumlet. Stage content comes from levels/*.tscn.
 int LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, LOCK=32, NOVA=64, FOCUS=512, PAUSE=256, SWAP=2048;
-int TITLE=0, INTRO=1, FLIGHT=2, DUEL=3, VICTORY=4, ENDING=5, RESULT=6, LOST=7;
+int TITLE=0, INTRO=1, FLIGHT=2, DUEL=3, VICTORY=4, ENDING=5, RESULT=6, LOST=7, BRIEFING=8;
 int SHOT=0, EXPLODE=1, THUNDER=2, POWER=3, ALARM=4, IMPACT=5, PING=6;
 int GUN=1, ARC=2, SHIELD=3, CELL=4, ENERGY=5;
 int CORE=5, SMALL=0, MINE=1, HEAVY=2;
@@ -12,15 +12,19 @@ int[] rewards=new int[] {1,5,2,3,1,5,4,2,1,5,3,4};
 string[] letters=new string[] {"","P","V","+","N","E"};
 int hasRecord=0;
 int mode=TITLE, t=0, clock=0, stage=0, paused=0, previous=0, stop=0;
-int px=160, py=192, hull=5, bombs=3, gun=1, arc=1, score=0, combo=1, chain=0;
+int px=160, py=192, hull=3, bombs=3, gun=1, arc=1, score=0, combo=1, chain=0;
 int inv=0, burst=0, turbo=0, amplify=0, charge=0, locked=0, focus=0, cool=0;
-int toast=0, notice=0, warning=0, boltX=0, beam=0, phase=0, record=0, continues=0;
+int toast=0, notice=0, warning=0, boltX=0, beam=0, phase=0, record=0;
+int LANGUAGE=5;
 int kills=0, parts=0, grazes=0, items=0, zaps=0, hits=0, patternMask=0, muted=0;
 int[] route=new int[8];
 int shuffleSeed=0, theme=0;
 int levelID=1, director=-1, lastWave=0, waveTick=0, travel=0;
+int attackTier=2;
 int bossKind=0, bossPattern=0, bossLife=1830, bossX=160, bossY=48;
 int[] waypointY=new int[22];
+int[] flightTurn=new int[22], prevX=new int[22], prevY=new int[22];
+int playerRoll=0;
 // ARC blocks are 256 bytes including headers. Each row fits one block.
 class Orbs {
 	int[] ox;
@@ -179,6 +183,7 @@ void enterMode(int next) {
 
 void flight() {
 	clearActors();
+	playerRoll=0;
 	px=160;
 	py=192;
 	inv=45;
@@ -202,10 +207,11 @@ void flight() {
 void newGame() {
 	int best=record;
 	score=0;
-	hull=5;
+	hull=3;
 	bombs=3;
 	gun=1;
 	ray=1;
+	rayRemainder=0;
 	useRay=0;
 	arc=1;
 	combo=1;
@@ -221,7 +227,6 @@ void newGame() {
 	items=0;
 	zaps=0;
 	hits=0;
-	continues=0;
 	patternMask=0;
 	record=best;
 	enterMode(INTRO);
@@ -270,7 +275,7 @@ void pickup(int kind) {
 		arc=clampi(arc+1,1,4);
 		if (arc==4)amplify=245;
 	}
-	if (kind==SHIELD)hull=clampi(hull+2,0,6);
+	if (kind==SHIELD)hull=min(3,hull+1);
 	if (kind==CELL)bombs=clampi(bombs+1,0,5);
 	spark(px,py,rgb(98,255,188),18);
 	sound(POWER);
@@ -358,6 +363,9 @@ int entryTop(int kind) {
 void setEnemy(int id,int x,int y,int hp,int kind,int side,int loot) {
 	ex[id]=x;
 	ey[id]=min(y,entryTop(kind));
+	flightTurn[id]=0;
+	prevX[id]=x;
+	prevY[id]=ey[id];
 	ebase[id]=x;
 	waypointY[id]=y;
 	elife[id]=hp;
@@ -450,18 +458,13 @@ void duel() {
 	}
 	int u=tm-65,step=u/132%4,k=u%132,pattern=(bossPattern+step*2)%8,x=ex[0],y=ey[0]+9;
 	patternMask=patternMask|(1<<pattern);
-	int speed=2+stage/3+phase/2;
-	// Teach one threat at a time before combining attacks in later fights.
-	if (stage==0) {
-		if (k%36==0)fan(x,y,3+phase*2,17,2,rgb(255,171,20),0);
-		return;
-	}
-	if (stage<3&&pattern==3)pattern=1;
-	if (stage>=2&&k%66==18)launchMissile(x,y);
-	if (stage>=3&&step==0&&k==6&&pattern!=3)warnLaser();
+	int speed=2+min(attackTier,7)/3+phase/2;
+	if (attackTier<3&&pattern==3)pattern=1;
+	if (k%66==18)launchMissile(x,y);
+	if (attackTier>=3&&step==0&&k==6&&pattern!=3)warnLaser();
 	if (stage>=4&&step%2==1&&k==55)warnField();
 	if (stage>=6&&step%2==0&&k==76)warnField();
-	if (pattern==0&&k<104&&k%20==0)fan(x,y,7+phase*2,14,speed+1,rgb(150,122,255),k/20%2!=0?6:-6);
+	if (pattern==0&&k<104&&k%20==0)fan(x,y,9+phase*2,14,speed+1,rgb(150,122,255),k/20%2!=0?6:-6);
 	else if (pattern==1&&k<109&&k%7==0) {
 		circle(x-17,y,4+phase,k*2,speed,rgb(255,171,20),0);
 		circle(x+17,y,4+phase,-k*2,speed,rgb(150,122,255),0);
@@ -471,8 +474,8 @@ void duel() {
 		fan(x,y,3,21,speed+1,rgb(255,171,20),0);
 	} else if (pattern==3) {
 		if (k==0||k==62)warnLaser();
-		if (k%25==3)circle(x,y,16+phase*3,k*3,speed,rgb(150,122,255),0);
-	} else if (pattern==4&&k%22==0)circle(x,y,17+phase*3,k,speed+1,k%44!=0?rgb(255,171,20):rgb(150,122,255),k%44!=0?3:-3);
+		if (k%25==3)circle(x,y,18+phase*3,k*3,speed,rgb(150,122,255),0);
+	} else if (pattern==4&&k%22==0)circle(x,y,19+phase*3,k,speed+1,k%44!=0?rgb(255,171,20):rgb(150,122,255),k%44!=0?3:-3);
 	else if (pattern==5&&k%32==0) for (int j=0; j<9+phase; j++)orb(x,y,10+j*11,4,rgb(255,64,48),0,MINE);
 	else if (pattern==6&&k%12==0&&k<105) {
 		for (int d=-1; d<=1; d++) if (d!=0) for (int j=-2; j<=2; j++)
@@ -589,6 +592,10 @@ void tickGame(int key) {
 	int edge=key&(previous^4095);
 	previous=key;
 	if (key<0) return;
+	if ((mode==TITLE||paused!=0)&&(edge&(LEFT|RIGHT))!=0) {
+		configuration(LANGUAGE,1,1);
+		configuration(LANGUAGE,0,2);
+	}
 	if ((edge&PAUSE)!=0) {
 		if (mode==TITLE)stop=1;
 		else if (mode==DUEL||mode==FLIGHT)paused=1-paused;
@@ -622,6 +629,10 @@ void tickGame(int key) {
 		if (t>=240||(edge&FIRE)!=0)flight();
 		return;
 	}
+	if (mode==BRIEFING) {
+		if (t>=140||(edge&FIRE)!=0)flight();
+		return;
+	}
 	if (mode==ENDING) {
 		if (t>=930||(t>90&&(edge&FIRE)!=0)) {
 			saveBest();
@@ -634,13 +645,7 @@ void tickGame(int key) {
 		return;
 	}
 	if (mode==LOST) {
-		if (t>22&&(edge&FIRE)!=0) {
-			continues++;
-			hull=5;
-			bombs=3;
-			score=0;
-			flight();
-		} else if ((edge&NOVA)!=0)enterMode(TITLE);
+		if (t>=60||(edge&(FIRE|NOVA))!=0)enterMode(TITLE);
 		return;
 	}
 	if (mode==VICTORY) {
@@ -653,9 +658,8 @@ void tickGame(int key) {
 			else {
 				stage++;
 				levelID=route[stage];
-				hull=min(6,hull+2);
 				bombs=min(5,bombs+1);
-				flight();
+				enterMode(BRIEFING);
 			}
 		}
 		return;
@@ -676,7 +680,10 @@ void tickGame(int key) {
 	focus=(key&FOCUS)!=0;
 	int speed=focus!=0?2:4,dx=((key&RIGHT)!=0)-((key&LEFT)!=0),dy=((key&DOWN)!=0)-((key&UP)!=0);
 	if (dx!=0&&dy!=0&&focus==0)speed=3;
-	px=clampi(px+dx*speed,11,309);
+	int nextX=clampi(px+dx*speed,11,309);
+	int targetRoll=nextX==px?0:dx*4;
+	playerRoll+=clampi(targetRoll-playerRoll,-1,1);
+	px=nextX;
 	py=clampi(py+dy*speed,29,222);
 	if ((edge&NOVA)!=0&&bombs>0&&burst==0) {
 		burst=32;

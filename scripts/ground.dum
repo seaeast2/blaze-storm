@@ -60,10 +60,10 @@ class GroundTank {
 			return;
 		}
 		if (reload>0||dx*dx+dy*dy<900)return;
-		reload=78-stage*4;
+		reload=78-attackTier*4;
 		int x=ex[i]+waveSin(turn*16,size);
 		int y=ey[i]-size/6+waveCos(turn*16,size*5/8);
-		int shots=etype[i]==3&&stage>=3?3:1;
+		int shots=etype[i]==3&&attackTier>=3?3:1;
 		fan(x,y,shots,16,2,rgb(255,139,32),0);
 		flash=3;
 	}

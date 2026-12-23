@@ -31,6 +31,8 @@ int intercept(int x,int y) {
 	return 0;
 }
 
+int rayRemainder=0;
+
 void fireRay() {
 	// Stop at the nearest hull or missile. The beam and damage share an endpoint.
 	int victim=-1,rocket=-1;
@@ -55,7 +57,11 @@ void fireRay() {
 	if (rocket>=0)destroyMissile(rocket);
 	else if (victim>=0) {
 		if (clock%3==0)spark(px,rayEnd,rgb(93,245,255),2);
-		damage(victim,3+ray+(turbo>0?1:0));
+		// Two 25% reductions leave 9/16. Carry fractions across hits.
+		int power=3+ray+(turbo>0?1:0);
+		int scaled=power*9+rayRemainder;
+		rayRemainder=scaled%16;
+		damage(victim,scaled/16);
 	}
 }
 
@@ -101,9 +107,9 @@ void updateHazards() {
 
 void waveThreat(int number,int beat) {
 	// One attack cue per wave. Later sectors add simultaneous missiles.
-	if (beat==42&&stage>=2) {
-		if (number%2==1||stage>=5)launchMissile(number%2==1?52:268,16);
-		if (stage>=6)launchMissile(number%2==1?268:52,16);
+	if (beat==42) {
+		if (number%2==1||attackTier>=5)launchMissile(number%2==1?52:268,16);
+		if (attackTier>=6)launchMissile(number%2==1?268:52,16);
 	}
 	if (beat==65&&stage>=3) {
 		if (stage>=4&&number%2==1)warnField();

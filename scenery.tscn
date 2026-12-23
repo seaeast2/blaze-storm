@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="PackedScene" path="res://scenery/sector_1.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://scenery/sector_2.tscn" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenery/sector_6.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenery/sector_7.tscn" id="7"]
 [ext_resource type="PackedScene" path="res://scenery/sector_8.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenery/briefings.tscn" id="9"]
 
 [node name="Scenery" type="Node3D"]
 
@@ -41,3 +42,5 @@ position = Vector3(256, 192, 0)
 
 [node name="Sector8" parent="." instance=ExtResource("8")]
 position = Vector3(384, 192, 0)
+
+[node name="Briefings" parent="." instance=ExtResource("9")]

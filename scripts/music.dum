@@ -7,6 +7,9 @@ void updateMusic() {
 	if (mode==FLIGHT) {
 		track=mapMusic[theme];
 		gain=warning>0?37:85;
+	} else if (mode==BRIEFING) {
+		track=mapMusic[levelID-1];
+		gain=60;
 	} else if (mode==DUEL) {
 		track=4;
 		gain=90;
