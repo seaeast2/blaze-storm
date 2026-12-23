@@ -166,7 +166,10 @@ void advanceWaves() {
 		enterMode(DUEL);
 		return;
 	}
-	if (alert!=0&&warning==0)sound(ALARM);
+	if (alert!=0&&warning==0) {
+		rumble(130);
+		sound(ALARM);
+	}
 	warning=alert;
 	if (number!=lastWave) {
 		lastWave=number;

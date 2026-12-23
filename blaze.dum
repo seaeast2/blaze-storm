@@ -177,6 +177,7 @@ void clearActors() {
 }
 
 void enterMode(int next) {
+	if (next==TITLE)rumble(0);
 	mode=next;
 	t=0;
 }
@@ -288,6 +289,7 @@ void takeHit(int lethal) {
 	combo=1;
 	hits++;
 	hull--;
+	rumble(70);
 	sound(IMPACT);
 	spark(px,py,rgb(255,80,33),24);
 	if (hull<=0) {
@@ -317,6 +319,7 @@ void clearTargets() {
 }
 
 void finishBoss() {
+	rumble(160);
 	score+=12000;
 	beam=0;
 	strike=0;
@@ -598,7 +601,10 @@ void tickGame(int key) {
 	}
 	if ((edge&PAUSE)!=0) {
 		if (mode==TITLE)stop=1;
-		else if (mode==DUEL||mode==FLIGHT)paused=1-paused;
+		else if (mode==DUEL||mode==FLIGHT) {
+			paused=1-paused;
+			if (paused!=0)rumble(0);
+		}
 	}
 	if (paused!=0) {
 		if ((edge&NOVA)!=0) {
@@ -688,6 +694,7 @@ void tickGame(int key) {
 	if ((edge&NOVA)!=0&&bombs>0&&burst==0) {
 		burst=32;
 		bombs--;
+		rumble(110);
 		sound(THUNDER);
 	}
 	if (beam>0)beam--;
