@@ -1,0 +1,10 @@
+# Godot editor cache and imported resources
+.godot/
+
+# Generated game builds and distribution packages
+/build/
+/dist/
+
+# Local save state
+/blaze.sav
+/blaze.sav.bak

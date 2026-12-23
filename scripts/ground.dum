@@ -1,0 +1,128 @@
+// The terrain and the collision system share the same Q8 camera offsets.
+// The sand scrolls 10 units per formation. Forest uses the original pace.
+int cameraX() {
+	return waveSin(clock/3,260)+(px-160)*2;
+}
+
+int cameraY() {
+	return travel*(theme==2?4:1)+waveSin(clock/6,72)+(192-py);
+}
+
+int cameraZoom() {
+	return waveCos(clock/4,145)+burst*7;
+}
+
+int isTank(int kind) {
+	return (theme==2&&(kind==2||kind==3))||(theme==4&&kind==3);
+}
+
+// Sample the baked dune grid at integer vertices (tools/bake_scenery.gd).
+int sandHeight(int x,int y) {
+	int a=y*17+x*7+waveSin(x*8+y*4,37)+waveCos(y*6-x*4,22);
+	return waveSin(a,297)-waveSin(2*a,87)+waveCos(x*15-y*6,113);
+}
+
+class GroundTank {
+	int worldX,worldY,height;
+	int turn,size,flash,reload;
+
+	GroundTank(int x,int y) {
+		worldX=x*256;
+		worldY=y*256;
+		height=theme==2?sandHeight(x,y):-12*256;
+		turn=0;
+		flash=0;
+		reload=28+absval(x)%7;
+	}
+
+	// Perspective divide after the same 30-degree pitch as worldOp(21).
+	// Only the projection changes with time. The tracks stay on one vertex.
+	void projectHull(int i) {
+		int dx=worldX-cameraX(),dy=worldY-cameraY(),dz=height-cameraZoom();
+		int depth=max(256,5120+dy/2-dz*222/256);
+		ex[i]=160+dx*240/depth;
+		ey[i]=120-(dy*222/256+dz/2)*240/depth;
+		size=clampi(enemySize(etype[i])*5120/depth,9,27);
+	}
+
+	void track(int i) {
+		projectHull(i);
+		if (flash>0)flash--;
+		if (ey[i]<12||ey[i]>209||ex[i]<0||ex[i]>=320)return;
+		eage[i]++;
+		if (reload>0)reload--;
+		int dx=px-ex[i],dy=py-ey[i]+size/6;
+		// modelOp uses 16 yaw steps. Its local Z projects to 5/8 of X.
+		int target=direction(dx*5,dy*8);
+		int delta=(target-turn+16)%16;
+		if (delta!=0) {
+			turn=(turn+(delta<=8?1:15))%16;
+			return;
+		}
+		if (reload>0||dx*dx+dy*dy<900)return;
+		reload=78-stage*4;
+		int x=ex[i]+waveSin(turn*16,size);
+		int y=ey[i]-size/6+waveCos(turn*16,size*5/8);
+		int shots=etype[i]==3&&stage>=3?3:1;
+		fan(x,y,shots,16,2,rgb(255,139,32),0);
+		flash=3;
+	}
+
+	void drawHull(int i) {
+		int chassis=theme==4?26:etype[i]==2?24:25;
+		int z=ey[i]*8/5;
+		modelOp(chassis,ex[i],0,z,size,0);
+		modelOp(etype[i]==2?27:28,ex[i],0,z,size,turn);
+	}
+
+	void drawFlash(int i) {
+		if (flash==0)return;
+		int x=ex[i]+waveSin(turn*16,size);
+		int y=ey[i]-size/6+waveCos(turn*16,size*5/8);
+		oval(x,y,flash+2,flash+2,rgb(255,112,29));
+		oval(x,y,flash,flash,65535);
+	}
+};
+
+Slots<GroundTank> tanks;
+int nextBand=0;
+
+// Place emplacements ahead of the visible area, including the opening vista.
+void placeGroundUnits() {
+	if (theme!=2&&theme!=4)return;
+	int limit=theme==2?13:5;
+	int ahead=theme==2?25:45;
+	while (nextBand<limit&&nextBand*10<=cameraY()/256+ahead) {
+		int band=nextBand;
+		nextBand++;
+		for (int m=0;m<markerValue(0,-1,0);m++) {
+			if (markerValue(0,m,0)!=3||markerValue(0,m,4)!=band%3+1)continue;
+			int kind=markerValue(0,m,3);
+			if (isTank(kind)==0)continue;
+			int count=min(markerValue(0,m,5),2+stage/3);
+			int hp=max(8,markerValue(0,m,6))*(100+stage*47)/100;
+			for (int k=0;k<count;k++) {
+				int i=3;
+				while (i<20&&ehp[i]>0)i++;
+				if (i==20)return;
+				int lane=markerValue(0,m,1)/16;
+				int x=clampi(lane+(lane<0?1:-1)*((k*5+band*3)%11),-10,10);
+				int y=band*10+clampi(-markerValue(0,m,2)/16-5,1,6)+k*10/count;
+				int loot=k==count/2?rewards[band%12]:0;
+				setEnemy(i,0,0,hp,kind,1,loot);
+				local GroundTank tank=new GroundTank(x,y);
+				tanks.put(i,tank);
+				tank.projectHull(i);
+			}
+		}
+	}
+}
+
+void updateTank(int i) {
+	local GroundTank tank=tanks.items[i];
+	tank.track(i);
+	if (ey[i]>275) {
+		ehp[i]=0;
+		tanks.remove(i);
+	}
+}

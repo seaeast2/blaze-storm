@@ -1,0 +1,76 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://addons/studio_iso/level.gd" id="1"]
+[ext_resource type="Script" path="res://addons/studio_iso/marker.gd" id="2"]
+[ext_resource type="Script" path="res://actors/director.dum" id="3"]
+
+[node name="EmeraldForest" type="Node3D"]
+script = ExtResource("1")
+stage_id = 5
+stage_title = "Emerald Forest"
+use_quay = false
+sky = 1
+
+[node name="Player" type="Node3D" parent="."]
+position = Vector3(0, 0, 9)
+script = ExtResource("2")
+kind = 0
+radius = 1.25
+
+[node name="WaveA" type="Node3D" parent="."]
+position = Vector3(-7, 0, -9)
+script = ExtResource("2")
+kind = 3
+enemy = 1
+wave = 1
+count = 7
+hp = 9
+radius = 1.25
+
+[node name="WaveB" type="Node3D" parent="."]
+position = Vector3(6, 0, -8)
+script = ExtResource("2")
+kind = 3
+enemy = 3
+wave = 2
+count = 7
+hp = 14
+radius = 1.25
+
+[node name="WaveC" type="Node3D" parent="."]
+position = Vector3(0, 0, -9)
+script = ExtResource("2")
+kind = 3
+enemy = 2
+wave = 3
+count = 8
+hp = 12
+radius = 1.25
+
+[node name="Boss" type="Node3D" parent="."]
+position = Vector3(0, 0, -11)
+script = ExtResource("2")
+kind = 4
+boss = 4
+pattern = 3
+hp = 1000
+radius = 2.5
+
+[node name="Exit" type="Node3D" parent="."]
+position = Vector3(0, 0, 12)
+script = ExtResource("2")
+kind = 7
+destination = 6
+
+[node name="WaveDirector" type="Node3D" parent="."]
+position = Vector3(-12, 0, 11)
+script = ExtResource("2")
+kind = 5
+model = 6
+height = 3
+radius = 0.5
+actor_id = 1
+overrides = {"waves": ["int", 14]}
+
+[node name="Timeline" type="Node3D" parent="WaveDirector"]
+script = ExtResource("3")

@@ -1,0 +1,29 @@
+// @node3d Director
+// Publish the current formation number and warning flag to the game VM.
+class Director {
+	int waves; // @field int 10
+	int interval; // @field int 160
+	int warningTicks; // @field int 110
+	int elapsed;
+
+	void ready() {
+		elapsed = 0;
+		// Identify this controller to loadStage() before the first fixed tick.
+		actor_io(1, 998, 0);
+		if (waves < 0) waves = 0;
+		if (waves > 99) waves = 99;
+		if (interval < 1) interval = 1;
+		if (interval > 3600) interval = 3600;
+		if (warningTicks < 0) warningTicks = 0;
+		if (warningTicks > 3600) warningTicks = 3600;
+	}
+	void fixed() {
+		int wave = elapsed / interval;
+		if (wave < waves) actor_io(1, wave + 1, 0);
+		else if (elapsed < waves * interval + warningTicks) actor_io(1, 0, 1);
+		else actor_io(1, 999, 0);
+		elapsed++;
+	}
+	void contact(int event) {}
+	void exit_tree() {}
+};

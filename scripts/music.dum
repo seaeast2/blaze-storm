@@ -1,0 +1,25 @@
+// Slots follow project.json. Index by map identity, independent of route order.
+int[] mapMusic=new int[] {0,1,2,1,3,2,0,3};
+int lastTrack=-1, lastGain=-1;
+
+void updateMusic() {
+	int track=0, gain=78;
+	if (mode==FLIGHT) {
+		track=mapMusic[theme];
+		gain=warning>0?37:85;
+	} else if (mode==DUEL) {
+		track=4;
+		gain=90;
+	} else if (mode==LOST) {
+		track=lastTrack;
+		gain=0;
+	} else if (mode==ENDING||mode==RESULT) {
+		track=3;
+	}
+	if (paused!=0||muted!=0)gain=0;
+	if (track!=lastTrack||gain!=lastGain) {
+		playMusic(track,gain);
+		lastTrack=track;
+		lastGain=gain;
+	}
+}

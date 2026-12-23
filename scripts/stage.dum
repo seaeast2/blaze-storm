@@ -1,0 +1,171 @@
+// markerValue fields 0..6 are kind, X, Z, A, B, C, D.
+// Godot X/Z are quantized to sixteenths by the level exporter.
+int screenX(int i) {
+	return 160+markerValue(0,i,1)*10/16;
+}
+
+int screenY(int i) {
+	return 120+markerValue(0,i,2)/2;
+}
+
+// Only the first seven slots participate. A retry keeps the same route.
+void shuffleRoute() {
+	for (int i=0;i<8;i++)route[i]=i+1;
+	for (int i=6;i>0;i--) {
+		shuffleSeed=noiseValue(shuffleSeed+i);
+		int j=(shuffleSeed&2147483647)%(i+1);
+		int swap=route[i];
+		route[i]=route[j];
+		route[j]=swap;
+	}
+}
+
+void loadStage() {
+	theme=levelID-1;
+	sceneOpen(levelID,256,256);
+	director=-1;
+	lastWave=0;
+	travel=0;
+	nextBand=0;
+	for (int i=0; i<markerValue(0,-1,0); i++) {
+		int kind=markerValue(0,i,0);
+		if (kind==0) {
+			px=clampi(screenX(i),11,309);
+			py=clampi(screenY(i),29,222);
+		}
+		if (kind==4) {
+			bossKind=markerValue(0,i,3);
+			bossPattern=markerValue(0,i,4);
+			bossLife=markerValue(0,i,5);
+			if (bossKind<0||bossKind>7)bossKind=theme;
+			if (bossPattern<0||bossPattern>7)bossPattern=theme;
+			if (bossLife<1)bossLife=1000;
+			bossLife=bossLife*(100+stage*56)/100;
+			bossX=clampi(screenX(i),50,270);
+			bossY=clampi(screenY(i),32,200);
+		}
+		// The director announces itself from ready().
+		if (kind==5&&nodeValue(i,0)==998)director=i;
+	}
+	placeGroundUnits();
+}
+
+void spawnWave(int number,int beat) {
+	int wave=(number-1)%3+1;
+	if (beat%18==0) {
+		int k=beat/18;
+		for (int i=0; i<markerValue(0,-1,0); i++) {
+			if (markerValue(0,i,0)!=3||markerValue(0,i,4)!=wave) continue;
+			int kind=markerValue(0,i,3),count=markerValue(0,i,5),hp=markerValue(0,i,6);
+			if (isTank(kind)!=0)continue;
+			count=min(count,4+(stage+1)/2);
+			if (k>=count) continue;
+			if (hp<1)hp=8;
+			hp=hp*(100+stage*47)/100;
+			int x=screenX(i)+(2*k-count+1)*13;
+			int slot=3;
+			while (slot<20&&ehp[slot]>0)slot++;
+			int loot=k==count/2?rewards[(number-1)%12]:0;
+			if (slot<20)setEnemy(slot,clampi(x,20,300),screenY(i),hp,kind,x<160?1:-1,loot);
+		}
+	}
+	waveThreat(number,beat);
+	if (stage>0&&beat==80&&(number%2==0||stage>=4)) {
+		int left=stage<4?(number/2)%2:number%2;
+		setEnemy(20+left,left==0?48:272,-13,27+stage*5,theme==2||theme==4?1:4,left==0?1:-1,stage%2!=0?ARC:GUN);
+	}
+}
+
+int surfaceUnit(int kind) {
+	if (kind<2||kind>4)return 0;
+	return theme==0||theme==3||theme==5;
+}
+
+void moveEnemies() {
+	for (int i=3; i<22; i++) if (ehp[i]>0) {
+		if (tanks.items[i]!=null) {
+			updateTank(i);
+			continue;
+		}
+		// Fly in from beyond the upper edge. The editor marker is the
+		// first waypoint, where the maneuver and firing clocks start.
+		if (ey[i]<waypointY[i]) {
+			ey[i]=min(waypointY[i],ey[i]+3);
+			continue;
+		}
+		int a=eage[i]+1;
+		eage[i]=a;
+		ey[i]=waypointY[i]+(etype[i]==4?a/2:a*3/2);
+		if (surfaceUnit(etype[i])!=0) {
+			if (theme==0) {
+				ex[i]=ebase[i]+waveSin(a*2,etype[i]==2?24:10);
+				ey[i]=waypointY[i]+(etype[i]==2?a*3/2:a);
+			} else {
+				// Ground weapons brake, fire from a fixed position, then exit.
+				ey[i]=waypointY[i]+min(a,35)+max(0,a-85)*2;
+				if (theme==3||theme==5)ex[i]=ebase[i]+waveSin(a*3,12);
+			}
+		} else if (etype[i]==0)ex[i]=ebase[i]+waveSin(a*7,34);
+		else if (etype[i]==1)ex[i]=ebase[i]+eside[i]*waveSin(a*5,55);
+		else if (etype[i]==2)ex[i]=ebase[i]+eside[i]*(46-waveCos(a*6,46));
+		else if (etype[i]==3)ex[i]=160+(ebase[i]-160)*max(0,90-a)/90+waveSin(a*9,38);
+		else {
+			ex[i]=ebase[i]+waveSin(a*3,30);
+			if (a>180)ey[i]+=(a-180)*2;
+		}
+		if (ey[i]>=24&&ey[i]<150) {
+			if (etype[i]==4) {
+				if (a%50==0)circle(ex[i],ey[i],7+stage,a,2,rgb(185,103,255),0);
+				if (stage>=3&&a==79)launchMissile(ex[i],ey[i]);
+			} else if (a%54==35) {
+				int n=stage>=3&&etype[i]>=2?3:1;
+				if (stage>=6&&etype[i]==3)n=5;
+				if (stage>=2&&etype[i]==3&&a==35&&eloot[i]>0)launchMissile(ex[i],ey[i]);
+				fan(ex[i],ey[i],n,18,2,rgb(255,171,20),0);
+			}
+		}
+		if (ey[i]>262||ex[i]<-30||ex[i]>350)ehp[i]=0;
+	}
+}
+
+void advanceWaves() {
+	// contactBegin dispatches fixed() on the level's Dumlet actors.
+	contactBegin();
+	int number=nodeValue(director,0);
+	int alert=nodeValue(director,1);
+	if (director<0||(number==0&&alert==0)) {
+		// Studio's New Level template has no director.
+		number=t<=1600?(t-1)/160+1:t<=1710?0:999;
+		alert=number==0?1:0;
+	}
+	if (number==999) {
+		strike=0;
+		beam=0;
+		firing=0;
+		clearTargets();
+		clearOrbs();
+		int top=entryTop(bossKind+6);
+		setEnemy(0,bossX,top,bossLife,bossKind+6,0,0);
+		setEnemy(1,bossX-bossSpread(bossKind,0),top,120+stage*40,5,-1,SHIELD);
+		setEnemy(2,bossX+bossSpread(bossKind,0),top,120+stage*40,5,1,CELL);
+		warning=0;
+		locked=0;
+		charge=0;
+		enterMode(DUEL);
+		return;
+	}
+	if (alert!=0&&warning==0)sound(ALARM);
+	warning=alert;
+	if (number!=lastWave) {
+		lastWave=number;
+		waveTick=0;
+	}
+	if (number>0) {
+		// Advance 2.5 units per 160 ticks, then hold the boss arena.
+		travel=min(travel+4,35*256);
+		placeGroundUnits();
+		spawnWave(number,waveTick);
+	}
+	waveTick++;
+	moveEnemies();
+}

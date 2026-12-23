@@ -1,0 +1,292 @@
+void starfield(int s,int time) {
+	int top=rgb(5,15,36),bottom=rgb(11,58,91);
+	if (s==1) {
+		top=rgb(27,16,42);
+		bottom=rgb(142,48,38);
+	}
+	if (s==2) {
+		top=rgb(5,11,31);
+		bottom=rgb(38,70,118);
+	}
+	if (s==3) {
+		top=rgb(25,12,43);
+		bottom=rgb(132,44,106);
+	}
+	box(0,0,320,240,top);
+	for (int i=0; i<10; i++) {
+		int y=44+i*18;
+		int c=rgb(4+i*2,17+i*3,35+i*5);
+		box(0,y,320,9,c);
+	}
+	for (int i=0; i<48; i++) {
+		int r=noiseValue(i*7919+s*65539)&2147483647;
+		int x=r%320;
+		int y=((r>>12)+time*(1+(r>>22)%3))%240;
+		int c=(r&7)==0?rgb(116,234,255):rgb(49,91,133);
+		box(x,y,(r&3)==0?2:1,1,c);
+	}
+	for (int i=0; i<8; i++) {
+		int y=240-((time*2+i*37)%260);
+		int x=24+i*39+waveSin(time*2+i*13,14);
+		line(x,y,x+28,y+18,rgb(26,67,101));
+	}
+}
+
+void ship(int x,int y,int size,int color,int tilt) {
+	int w=size,tip=y-size*2;
+	line(x,tip,x-w,y+size,color);
+	line(x-w,y+size,x,y+size/2,rgb(112,152,183));
+	line(x,y+size/2,x+w,y+size,rgb(112,152,183));
+	line(x+w,y+size,x,tip,color);
+	line(x-w/2,y,x+w/2,y,rgb(255,179,65));
+	line(x-w/3,y+size/2,x+w/3,y+size/2,rgb(105,250,255));
+	oval(x,y+size/2,2,3,rgb(255,245,219));
+}
+
+void enemyShip(int i) {
+	int x=ex[i],y=ey[i],kind=etype[i],r=kind>=6?16:kind>=4?12:8;
+	if (theme==0&&surfaceUnit(kind)!=0) {
+		for (int side=-1;side<=1;side++) if (side!=0) {
+			line(x+side*4,y-8,x+side*12,y-24,rgb(122,225,255));
+			line(x+side*3,y-10,x+side*6,y-19,rgb(201,247,255));
+		}
+	}
+	if ((theme==1||theme==4)&&kind==2) {
+		int a=clock*19;
+		line(x-waveCos(a,16),y-5-waveSin(a,9),x+waveCos(a,16),y-5+waveSin(a,9),rgb(151,224,246));
+	}
+	if (tanks.items[i]!=null)tanks.items[i].drawFlash(i);
+	else {
+		oval(x,y,3,2,rgb(255,78,24));
+		oval(x,y,1,1,rgb(255,247,165));
+	}
+	if (eflash[i]>0)oval(x,y,3,3,rgb(255,255,255));
+	if (kind<5) {
+		box(x-3,y-13,6,2,rgb(98,32,38));
+		box(x-3,y-13,6*ehp[i]/max(1,elife[i]),2,rgb(255,112,66));
+	}
+	if (emark[i]>0) {
+		line(x-r-4,y-r-4,x-r,y-r-4,rgb(105,250,255));
+		line(x-r-4,y-r-4,x-r-4,y-r,rgb(105,250,255));
+		line(x+r+4,y-r-4,x+r,y-r-4,rgb(105,250,255));
+		line(x+r+4,y-r-4,x+r+4,y-r,rgb(105,250,255));
+	}
+}
+
+void drawHud() {
+	veil(0,0,320,16,rgb(5,12,30),208);
+	box(0,15,320,1,rgb(105,250,255));
+	for (int i=0; i<6; i++)box(6+i*9,5,7,6,i<hull?rgb(64,238,172):rgb(52,67,96));
+	text(60,4,1,65535,"N"+bombs+" V"+arc);
+	text(98,4,1,useRay!=0?rgb(123,255,255):rgb(255,187,66),useRay!=0?"E"+ray:"P"+gun);
+	text(119,4,1,65535,""+(stage+1)+"/8");
+	text(226,4,1,rgb(255,245,219),""+score+"  X"+combo);
+	for (int i=0; i<2+arc*2; i++)box(145+i*7,6,5,3,i<locked?rgb(255,255,255):rgb(41,141,186));
+	if (mode==DUEL) {
+		box(58,19,204,6,rgb(6,15,35));
+		box(60,21,max(0,200*ehp[0]/max(1,elife[0])),2,phase==2?rgb(255,207,86):rgb(255,56,105));
+		if (t<70)center(113,2,rgb(255,245,219),bossName[bossKind]);
+	}
+	// Keep the incoming formation visible. Clear the radio if the player descends.
+	if (mode==FLIGHT&&t<55&&py<=194) {
+		veil(0,211,320,29,rgb(6,15,35),167);
+		worldOp(9,-1,0,214,1,rgb(255,245,219));
+		center(227,1,rgb(105,250,255),radio[theme]);
+	}
+	if (warning>0) {
+		if (clock%20<16)center(95,2,rgb(255,56,105),"!  ALERT  !");
+		center(118,1,rgb(255,245,219),bossName[bossKind]);
+	}
+	if (turbo>0||amplify>0) {
+		box(6,19,(turbo+4)/5,2,rgb(255,173,22));
+		box(6,22,(amplify+4)/5,2,rgb(105,250,255));
+	}
+	if (swapToast>0)text(clampi(px-19,4,272),py-30,1,65535,useRay!=0?"LASER":"SPREAD");
+	else if (toast>0) {
+		if (notice==ENERGY)text(clampi(px-24,5,253),py-30,1,rgb(105,250,255),"LASER UP");
+		else if (notice==GUN)text(clampi(px-24,5,253),py-30,1,rgb(139,255,174),"CANNON");
+		else if (notice==ARC)text(clampi(px-24,5,253),py-30,1,rgb(139,255,174),"VOLT ARC");
+		else if (notice==SHIELD)text(clampi(px-24,5,253),py-30,1,rgb(139,255,174),"ARMOR");
+		else text(clampi(px-24,5,253),py-30,1,rgb(139,255,174),"NOVA");
+	}
+	if (paused!=0||mode==LOST||mode==RESULT) {
+		veil(0,0,320,240,rgb(6,15,35),203);
+		center(62,2,rgb(255,245,219),paused!=0?"PAUSED":mode==LOST?"SIGNAL LOST":"ALL SHIPS HOME");
+		center(101,1,rgb(255,207,86),"SCORE  "+score+"    BEST  "+max(score,record));
+		center(117,1,rgb(105,250,255),"KILLS "+kills+"   PARTS "+parts+"   GRAZE "+grazes);
+		center(160,1,rgb(255,245,219),paused!=0?"HOME RESUME     C RETURN TO TITLE":mode==LOST?"A RETRY SECTOR     C TITLE":"A   /   RETURN TO TITLE");
+	}
+}
+
+void drawFlight() {
+	// Each sector is 128 units apart. Camera offsets use 1/256 world units.
+	int drift=cameraX(),climb=cameraY(),zoom=cameraZoom();
+	int yaw=theme==2||theme==4?0:waveSin(clock/5,3);
+	worldOp(2,0,0,0,0,0);
+	// Orbit around the flight path at radius 20. A pitch of 60 is 30 degrees.
+	// Camera eye = (0,-10,17.3205) before bank, tracking and recoil.
+	worldOp(21,(theme%4)*32768+drift,(theme/4)*49152+climb-2560,zoom-686,yaw,60);
+	for (int i=0; i<22; i++) if (ehp[i]>0) {
+		if (tanks.items[i]!=null) {
+			tanks.items[i].drawHull(i);
+			continue;
+		}
+		int id=etype[i]>=6?6:etype[i]>=5?5:etype[i];
+		if (etype[i]>=2&&etype[i]<=4)id=8+2*theme+(etype[i]==2?0:1);
+		int size=enemySize(etype[i]);
+		int turn=eside[i]<0?1:15;
+		if (surfaceUnit(etype[i])!=0)turn=0;
+		modelOp(id,ex[i],0,ey[i]*8/5,size,turn);
+	}
+	if (inv==0||clock%5!=0)modelOp(7,px,0,py*8/5,16,8);
+	if (gun>=3&&useRay==0) {
+		modelOp(7,px-17,0,(py+5)*8/5,7,8);
+		modelOp(7,px+17,0,(py+5)*8/5,7,8);
+	}
+	lightPass();
+	if (firing!=0) {
+		int length=max(1,py-rayEnd);
+		veil(px-ray-3,rayEnd,2*ray+7,length,rgb(20,116,255),155);
+		box(px-ray,rayEnd,2*ray+1,length,rgb(45,246,255));
+		box(px-ray/2,rayEnd,2*(ray/2)+1,length,65535);
+		oval(px,rayEnd,ray+2,3,rgb(160,255,255));
+	}
+	// Fast highlights give the slow camera drift a second depth layer.
+	for (int i=0; i<29; i++) {
+		int seed=noiseValue(7919*i+stage)&2147483647;
+		if (theme==2) {
+			int sx=(seed%340+clock*(1+i%3))%340-12;
+			int sy=((seed>>10)+travel/7+waveSin(clock+i*31,3))%250;
+			line(sx,sy,sx+3+i%6,sy+1,rgb(245,183,109));
+			continue;
+		}
+		int y=((seed>>10)+clock*(2+i%4))%250;
+		int x=(seed%320)+waveSin(i*9+clock,3);
+		int color=theme==0||theme==1||theme==4||theme==6?rgb(51,142,177):rgb(224,103,56);
+		line(x,y,x-1,y+1+i%4,color);
+	}
+	for (int i=-1; i<=1; i++) if (i!=0) {
+		int x=px+i*5;
+		int len=6+waveSin(clock*23+i*7,3);
+		line(x-1,py+7,x,py+9+len,rgb(0,96,255));
+		line(x+1,py+7,x,py+8+len,rgb(0,191,255));
+		line(x,py+7,x,py+6+len,rgb(183,255,255));
+	}
+	if (mode==DUEL)drawBoss();
+	for (int i=0; i<22; i++) if (ehp[i]>0)enemyShip(i);
+	for (int i=0; i<laserEnd; i++) if (lasers[i/56].ldamage[i%56]>0) {
+		int slot=i%56;
+		local Lasers row=lasers[i/56];
+		int x=row.lx[slot],y=row.ly[slot],vx=row.lvx[slot];
+		line(x,y,x-vx,y+11,turbo>0?rgb(255,173,22):vx!=0?rgb(50,149,255):rgb(0,221,255));
+		line(x,y,x,y+7,rgb(255,255,255));
+	}
+	for (int i=0; i<sparkEnd; i++) if (sparks[i/48].sage[i%48]>0)line(sparks[i/48].sx[i%48],sparks[i/48].sy[i%48],sparks[i/48].sx[i%48]-2*sparks[i/48].svx[i%48],sparks[i/48].sy[i%48]-2*sparks[i/48].svy[i%48],sparks[i/48].sage[i%48]>8?rgb(255,255,255):sparks[i/48].scolor[i%48]);
+	for (int i=0; i<12; i++) if (bage[i]>0) {
+		line(bx[i],by[i],bux[i],buy[i],rgb(0,159,255));
+		oval(bux[i],buy[i],5,5,rgb(105,250,255));
+	}
+	for (int i=0; i<10; i++) if (utype[i]>0) {
+		int c=utype[i]==ENERGY?rgb(98,168,255):utype[i]==GUN?rgb(255,147,66):utype[i]==ARC?rgb(86,250,255):utype[i]==SHIELD?rgb(123,255,131):rgb(205,131,255);
+		oval(ux[i],uy[i],12,12,c);
+		oval(ux[i],uy[i],9,9,rgb(10,13,29));
+		uiString(letters[utype[i]],ux[i],uy[i]-9,2,65535,1);
+	}
+	for (int i=0; i<orbEnd; i++) if (orbs[i/59].oa[i%59]>0) {
+		int slot=i%59;
+		local Orbs row=orbs[i/59];
+		int x=row.ox[slot]/256,y=row.oy[slot]/256,c=row.oc[slot];
+		int r=orbRadius(row.okind[slot]);
+		oval(x,y,r+1,r+1,rgb(38,7,46));
+		oval(x,y,r,r,c);
+		oval(x,y,r==5?2:1,r==5?2:1,65535);
+	}
+	for (int i=0;i<missiles.end;i++) {
+		local Missile missile=missiles.items[i];
+		if (missile==null)continue;
+		int x=missile.x/256,y=missile.y/256,dx=missile.vx/128,dy=missile.vy/128;
+		line(x,y,x-3*dx,y-3*dy,rgb(255,143,31));
+		line(x-2*dx,y-2*dy,x+dx,y+dy,65535);
+		oval(x,y,5,5,rgb(45,5,22));
+		line(x-dy,y+dx,x+dx,y+dy,rgb(255,83,62));
+		line(x+dy,y-dx,x+dx,y+dy,rgb(255,83,62));
+		oval(x,y,4,4,rgb(255,54,40));
+		line(x-dy,y+dx,x-dx,y-dy,65535);
+		line(x+dy,y-dx,x-dx,y-dy,65535);
+		oval(x+dx/2,y+dy/2,2,2,65535);
+	}
+	if (burst>0) {
+		int radius=(33-burst)*10;
+		for (int i=0; i<32; i++)line(px+waveCos(i*8,radius),py+waveSin(i*8,radius),px+waveCos(i*8+8,radius),py+waveSin(i*8+8,radius),rgb(151,245,255));
+		for (int j=0; j<6; j++)line(px,py,px+waveCos(clock*7+171*j,192),py+waveSin(clock*7+171*j,192),rgb(119,87,255));
+	}
+	drawHazards();
+	int rim=inv>0||burst>0?rgb(61,246,255):rgb(255,75,110);
+	oval(px,py,CORE+1,CORE+1,rgb(9,3,28));
+	oval(px,py,CORE,CORE,65535);
+	oval(px,py,CORE-1,CORE-1,rim);
+	oval(px,py,2,2,rgb(63,0,48));
+	oval(px,py,1,1,65535);
+	if (focus!=0)for (int i=0;i<4;i++)line(px+waveCos(i*64,8),py+waveSin(i*64,8),px+waveCos(i*64,11),py+waveSin(i*64,11),65535);
+}
+
+void drawBoss() {
+	int x=ex[0],y=ey[0],r=24;
+	for (int i=0; i<16; i++) {
+		int a=i*16+clock;
+		line(x+waveCos(a,r),y+waveSin(a,r),x+waveCos(a+8,r+13),y+waveSin(a+8,r+13),i%2!=0?rgb(150,122,255):rgb(255,171,20));
+	}
+	oval(x,y,10,10,phase==2?rgb(255,207,86):rgb(255,56,105));
+	oval(x,y,7,7,rgb(10,13,29));
+	oval(x,y,4,4,rgb(105,250,255));
+	for (int i=1; i<=2; i++) if (ehp[i]>0) {
+		int armX=ex[i],armY=ey[i];
+		line(x,y,armX,armY,rgb(93,69,121));
+		oval(armX,armY,12,12,rgb(255,64,48));
+		oval(armX,armY,5,5,rgb(255,245,219));
+	}
+}
+
+void drawTitle() {
+	canvasOp(6,0,0,0,0,0);
+	veil(0,168,320,72,rgb(4,9,23),196);
+	center(181,2,rgb(255,245,219),"BLAZE STORM");
+	center(203,1,rgb(255,207,86),"THE LAST LIGHT");
+	center(217,1,rgb(105,250,255),"A START   /   R SWITCH WEAPON");
+	center(230,1,rgb(210,227,245),"BEST  "+record);
+}
+
+void drawIntro() {
+	starfield(3,clock);
+	oval(219,89,38,38,rgb(53,126,163));
+	oval(219,89,29,29,rgb(12,45,83));
+	ship(76+min(t,160)/4,176-min(t,160)/5,14,rgb(105,250,255),0);
+	line(80,188,182,122,rgb(255,207,86));
+	box(0,0,320,45,rgb(6,15,35));
+	box(0,194,320,46,rgb(6,15,35));
+	center(202,1,rgb(255,207,86),"R  SPREAD / LASER     X  LOCK     C  NOVA");
+	center(219,1,rgb(255,245,219),"P  SPREAD    E  LASER    V  ARC    +  HP");
+}
+
+void drawEnding() {
+	starfield(3,clock);
+	oval(160,91,62+min(t,70),36+min(t,70)/2,rgb(105,250,255));
+	oval(160,91,34,20,rgb(255,207,86));
+	ship(160,171-min(t,90)/2,10,rgb(255,245,219),0);
+	for (int i=0; i<12; i++)line(160,94,160+waveCos(i*21+clock,100),94+waveSin(i*21+clock,100),rgb(255,207,86));
+	center(206,1,rgb(255,245,219),"600 DEPARTURES. 600 RETURNS.");
+	center(224,1,rgb(105,250,255),"PRESS A TO CONTINUE");
+}
+
+void render() {
+	beginView(0,0,clock,stage,rgb(5,15,36),0);
+	if (mode==TITLE)drawTitle();
+	else if (mode==INTRO)drawIntro();
+	else if (mode==ENDING)drawEnding();
+	else drawFlight();
+	if (mode==VICTORY) {
+		center(111,2,rgb(255,245,219),"BEACON ONLINE");
+	}
+	if (mode!=TITLE&&mode!=INTRO&&mode!=ENDING)drawHud();
+	endView();
+}

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[node name="BlazeStorm" type="Node"]
+
+[node name="Status" type="Label" parent="."]
+offset_right = 320.0
+offset_bottom = 240.0
+text = "Building Blaze Storm..."
+horizontal_alignment = 1
+vertical_alignment = 1

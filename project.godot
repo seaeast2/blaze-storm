@@ -1,0 +1,60 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Blaze Storm Dumlet"
+run/main_scene="res://game.tscn"
+config/features=PackedStringArray("4.4")
+
+[audio]
+
+; The native SDL player handles audio independently of Godot.
+driver/driver="Dummy"
+
+[autoload]
+
+StudioPlay="*res://tools/studio_play.gd"
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=240
+
+[dumlet]
+
+editor/models=29
+editor/layout_preview="res://tools/layout_preview.gd"
+editor/player_mesh=7
+editor/enemy_meshes=[0, 1, 2, 3]
+editor/stage_enemy_meshes={
+"1": [0, 1, 8, 9],
+"2": [0, 1, 10, 11],
+"3": [0, 1, 12, 13],
+"4": [0, 1, 14, 15],
+"5": [0, 1, 16, 17],
+"6": [0, 1, 18, 19],
+"7": [0, 1, 20, 21],
+"8": [0, 1, 22, 23]
+}
+editor/boss_mesh=6
+editor/enemies="Scout,Swift,Local light,Local heavy"
+editor/bosses="Auto:-1,Breakwater:0,Red Vesper:1,Astrolabe:2,Crown of Ash:3,Thorn Crown:4,Foundry:5,Black Mirror:6,Sol Invictus:7"
+editor/patterns="Auto:-1,Fan:0,Spiral:1,Gap:2,Laser:3,Vortex:4,Mines:5,Pincer:6,Star:7"
+lighting/bank="res://assets/fleet.bin"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/studio_iso/plugin.cfg")
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

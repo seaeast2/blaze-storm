@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "arc": true,
+  "caanoo_gles": true,
+  "id": "blaze-storm",
+  "title": "Blaze Storm",
+  "backdrop": "assets/title.png",
+  "archive": "blaze-storm-dumlet",
+  "entry": "blaze.dum",
+  "start": 1,
+  "music": [
+    "assets/music/afterburn.ogg",
+    "assets/music/neon_relay.ogg",
+    "assets/music/sandglass.ogg",
+    "assets/music/drift_signal.ogg",
+    "assets/music/critical_mass.ogg"
+  ],
+  "scenery": "scenery.tscn",
+  "required": 8,
+  "models": 29,
+  "editor_preview": false,
+  "bank": "fleet.bin",
+  "save": "blaze.sav",
+  "prefs": "blaze.cfg"
+}

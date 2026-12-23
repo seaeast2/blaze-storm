@@ -1,0 +1,99 @@
+// RGB565 plus 8-bit opacity. Keep all additive sprites in a single batch.
+void veil(int x,int y,int w,int h,int color,int opacity) {
+	canvasOp(7,x,y,w,h,color|(opacity<<16));
+}
+void glow(int x,int y,int rx,int ry,int color,int opacity) {
+	canvasOp(8,x-rx,y-ry,2*rx+1,2*ry+1,color|(opacity<<16));
+}
+void shade(int x,int y,int rx,int ry,int opacity) {
+	canvasOp(9,x-rx,y-ry,2*rx+1,2*ry+1,rgb(4,6,24)|(opacity<<16));
+}
+
+void drawHazards() {
+	if (beam>0) {
+		int c=beam>18?rgb(255,187,44):rgb(255,44,65);
+		box(boltX-10,16,1,224,c);
+		box(boltX+10,16,1,224,c);
+		if (beam>18) {
+			for (int j=0;j<12;j++)box(boltX-2,16+((j*19+clock*3)%220),4,5,c);
+			text(clampi(boltX-16,2,286),36,1,65535,"LASER");
+		} else {
+			veil(boltX-10,16,21,224,c,225);
+			box(boltX-4,16,9,224,65535);
+		}
+	}
+	if (strike==0)return;
+	int x=strikeX,y=strikeY;
+	int c=strike>LIVE?rgb(255,101,165):rgb(127,224,255);
+	for (int i=0;i<32;i++) {
+		int a=i*8;
+		line(x+waveCos(a,FIELD),y+waveSin(a,FIELD),x+waveCos(a+8,FIELD),y+waveSin(a+8,FIELD),c);
+		if (strike>LIVE&&i<(strike-LIVE)*32/40)
+			line(x+waveCos(a,FIELD+3),y+waveSin(a,FIELD+3),x+waveCos(a+8,FIELD+3),y+waveSin(a+8,FIELD+3),65535);
+	}
+	if (strike>LIVE) {
+		int sy=y<65?y+34:y-41,sx=clampi(x,27,292);
+		box(sx-24,sy-2,49,13,rgb(85,6,51));
+		uiString("LETHAL",sx,sy,1,65535,1);
+		line(x-8,y,x+8,y,c);
+		line(x,y-8,x,y+8,c);
+	} else {
+		for (int i=0;i<10;i++) {
+			int a=i*26+clock*13,u=x+waveCos(a+19,13),v=y+waveSin(a+19,13);
+			line(x,y,u,v,65535);
+			line(u,v,x+waveCos(a,FIELD),y+waveSin(a,FIELD),c);
+		}
+		oval(x,y,7,7,65535);
+	}
+}
+
+void lightPass() {
+	int cyan=rgb(38,178,255), amber=rgb(255,108,24);
+	// Rim shadows separate the hulls from the textured landscape.
+	shade(px+4,py+12,17,6,155);
+	for (int i=0; i<22; i++) if (ehp[i]>0) {
+		if (tanks.items[i]!=null) {
+			int footprint=tanks.items[i].size;
+			shade(ex[i]+footprint/3,ey[i]+footprint/3,footprint*3/4,footprint/2,118);
+			continue;
+		}
+		int r=etype[i]>=5?22:11;
+		shade(ex[i]+4,ey[i]+r,r,5,160);
+	}
+	if (burst>0)veil(0,0,320,240,cyan,burst*3);
+	if (beam>0)veil(boltX-14,0,28,240,rgb(241,14,69),beam>18?55:132);
+
+	int power=165+waveSin(clock*16,42);
+	for (int side=-1; side<=1; side++) if (side!=0) {
+		glow(px+side*5,py+11,6,12,cyan,power);
+		glow(px+side*5,py+11,3,7,rgb(116,233,255),221);
+	}
+	if (charge>0)glow(px,py,14+charge/4,15+charge/4,cyan,65+charge*2);
+	for (int i=0; i<22; i++) if (ehp[i]>0) {
+		int r=etype[i]>=5?25:12;
+		glow(ex[i],ey[i],r,r,eflash[i]>0?65535:amber,eflash[i]>0?202:72);
+		if (tanks.items[i]==null)glow(ex[i],ey[i]-7,5,9,etype[i]==2?rgb(185,72,255):amber,power);
+		if (emark[i]>0)glow(ex[i],ey[i],r+5,r+5,cyan,94);
+	}
+	for (int i=0; i<laserEnd; i++) if (lasers[i/56].ldamage[i%56]>0)
+		glow(lasers[i/56].lx[i%56],lasers[i/56].ly[i%56]+5,4,12,cyan,152);
+	for (int i=0; i<orbEnd; i++) if (orbs[i/59].oa[i%59]>0)
+		glow(orbs[i/59].ox[i%59]/256,orbs[i/59].oy[i%59]/256,9,9,orbs[i/59].oc[i%59],99);
+	for (int i=0; i<sparkEnd; i++) if (sparks[i/48].sage[i%48]>0)
+		glow(sparks[i/48].sx[i%48],sparks[i/48].sy[i%48],7,7,sparks[i/48].scolor[i%48],sparks[i/48].sage[i%48]*15);
+	for (int i=0; i<12; i++) if (bage[i]>0) {
+		for (int j=0; j<=10; j++)
+			glow(bx[i]+(bux[i]-bx[i])*j/10,by[i]+(buy[i]-by[i])*j/10,8,8,cyan,bage[i]*15);
+	}
+	for (int i=0; i<10; i++) if (utype[i]>0)glow(ux[i],uy[i],19,19,cyan,power);
+	if (strike>0)glow(strikeX,strikeY,FIELD+8,FIELD+8,rgb(182,51,255),strike>LIVE?94:225);
+	for (int i=0;i<missiles.end;i++) {
+		local Missile missile=missiles.items[i];
+		if (missile!=null)glow(missile.x/256,missile.y/256,12,12,rgb(255,50,18),186);
+	}
+	if (beam>0)glow(boltX,118,beam>18?15:32,220,rgb(255,32,84),220);
+	if (burst>0) {
+		int radius=(33-burst)*10;
+		for (int i=0; i<48; i++)glow(px+waveCos(i*256/48,radius),py+waveSin(i*256/48,radius),17,17,cyan,burst*5);
+	}
+}

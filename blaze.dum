@@ -1,0 +1,795 @@
+import refcnt;
+
+// Blaze Storm game rules ported to Dumlet. Stage content comes from levels/*.tscn.
+int LEFT=1, RIGHT=2, UP=4, DOWN=8, FIRE=16, LOCK=32, NOVA=64, FOCUS=512, PAUSE=256, SWAP=2048;
+int TITLE=0, INTRO=1, FLIGHT=2, DUEL=3, VICTORY=4, ENDING=5, RESULT=6, LOST=7;
+int SHOT=0, EXPLODE=1, THUNDER=2, POWER=3, ALARM=4, IMPACT=5, PING=6;
+int GUN=1, ARC=2, SHIELD=3, CELL=4, ENERGY=5;
+int CORE=5, SMALL=0, MINE=1, HEAVY=2;
+int ray=1, useRay=0, firing=0, rayEnd=0, swapToast=0;
+int strike=0, strikeX=0, strikeY=0, FIELD=26, LIVE=14;
+int[] rewards=new int[] {1,5,2,3,1,5,4,2,1,5,3,4};
+string[] letters=new string[] {"","P","V","+","N","E"};
+int hasRecord=0;
+int mode=TITLE, t=0, clock=0, stage=0, paused=0, previous=0, stop=0;
+int px=160, py=192, hull=5, bombs=3, gun=1, arc=1, score=0, combo=1, chain=0;
+int inv=0, burst=0, turbo=0, amplify=0, charge=0, locked=0, focus=0, cool=0;
+int toast=0, notice=0, warning=0, boltX=0, beam=0, phase=0, record=0, continues=0;
+int kills=0, parts=0, grazes=0, items=0, zaps=0, hits=0, patternMask=0, muted=0;
+int[] route=new int[8];
+int shuffleSeed=0, theme=0;
+int levelID=1, director=-1, lastWave=0, waveTick=0, travel=0;
+int bossKind=0, bossPattern=0, bossLife=1830, bossX=160, bossY=48;
+int[] waypointY=new int[22];
+// ARC blocks are 256 bytes including headers. Each row fits one block.
+class Orbs {
+	int[] ox;
+	int[] oy;
+	int[] ovx;
+	int[] ovy;
+	int[] oa;
+	int[] oc;
+	int[] ospin;
+	int[] oage;
+	int[] okind;
+	Orbs() {
+		ox=new int[59];
+		oy=new int[59];
+		ovx=new int[59];
+		ovy=new int[59];
+		oa=new int[59];
+		oc=new int[59];
+		ospin=new int[59];
+		oage=new int[59];
+		okind=new int[59];
+	}
+};
+// Exclusive ends keep the original slot order and full barrage capacity.
+int orbEnd=0, laserEnd=0, sparkEnd=0;
+// Earliest possible free shot. A fan reuses holes in ascending order.
+int orbFree=0;
+int[] targets=new int[22];
+Orbs[] orbs=new Orbs[4];
+class Lasers {
+	int[] lx;
+	int[] ly;
+	int[] lvx;
+	int[] lvy;
+	int[] ldamage;
+	Lasers() {
+		lx=new int[56];
+		ly=new int[56];
+		lvx=new int[56];
+		lvy=new int[56];
+		ldamage=new int[56];
+	}
+};
+Lasers[] lasers=new Lasers[2];
+int[] ex=new int[22], ey=new int[22], ebase=new int[22], elife=new int[22], ehp=new int[22], etype=new int[22], eage=new int[22], eside=new int[22], emark=new int[22], eflash=new int[22], eloot=new int[22];
+int[] ux=new int[10], uy=new int[10], utype=new int[10], uage=new int[10];
+class Sparks {
+	int[] sx;
+	int[] sy;
+	int[] svx;
+	int[] svy;
+	int[] sage;
+	int[] scolor;
+	Sparks() {
+		sx=new int[48];
+		sy=new int[48];
+		svx=new int[48];
+		svy=new int[48];
+		sage=new int[48];
+		scolor=new int[48];
+	}
+};
+Sparks[] sparks=new Sparks[2];
+int[] bx=new int[12], by=new int[12], bux=new int[12], buy=new int[12], bage=new int[12];
+int[] trig=new int[] {0,1606,3196,4756,6270,7723,9102,10394,11585,12665,13623,14449,15137,15679,16069,16305,16384};
+string[] bossName=new string[] {"BREAKWATER","RED VESPER","THE ASTROLABE","CROWN OF ASH","THORN CROWN","THE FOUNDRY","BLACK MIRROR","SOL INVICTUS"};
+string[] radio=new string[] {"OCEAN / GUARD THE HARBOR.","CITY / CLEAR THE SKYLINE.","DESERT / FOLLOW THE DUNES.","RUINS / THE CITY HAS FALLEN.","FOREST / BELOW THE CANOPY.","LAVA / STAY ABOVE THE RIFT.","HIGH SKY / BREAK THE CLOUD BANK.","SPACE / ONE LAST SIGNAL."};
+
+int rgb(int r,int g,int b) {
+	return (r>>3)*2048+(g>>2)*32+(b>>3);
+}
+
+int min(int a,int b) {
+	return a<b?a:b;
+}
+
+int max(int a,int b) {
+	return a>b?a:b;
+}
+
+int clampi(int n,int lo,int hi) {
+	if (n<lo) return lo;
+	if (n>hi) return hi;
+	return n;
+}
+
+int sineSample(int i) {
+	int j=i&31;
+	int v=trig[j>16?32-j:j];
+	return (i&32)==0?v:-v;
+}
+
+int waveSin(int a,int size) {
+	return waveTable[(a&255)>>5].values[a&31]*size/65536;
+}
+
+int waveCos(int a,int size) {
+	return waveTable[((a+64)&255)>>5].values[a&31]*size/65536;
+}
+
+void box(int x,int y,int w,int h,int c) {
+	canvasOp(0,x,y,w,h,c);
+}
+
+void line(int x,int y,int u,int v,int c) {
+	canvasOp(1,x,y,u,v,c);
+}
+
+void oval(int x,int y,int w,int h,int c) {
+	canvasOp(2,x,y,w,h,c);
+}
+
+void panel(int x,int y,int w,int h) {
+	canvasOp(3,x,y,w,h,0);
+}
+
+void text(int x,int y,int size,int c,string s) {
+	uiString(s,x,y,size,c,0);
+}
+
+void center(int y,int size,int c,string s) {
+	uiString(s,160,y,size,c,1);
+}
+
+void sound(int id) {
+	if (muted==0)playSound(id);
+}
+
+int absval(int a) {
+	return a<0?-a:a;
+}
+
+void clearActors() {
+	tanks.clear();
+	for (int i=0; i<22; i++) {
+		ehp[i]=0;
+		emark[i]=0;
+		eflash[i]=0;
+		eloot[i]=0;
+	}
+	for (int i=0; i<orbEnd; i++)orbs[i/59].oa[i%59]=0;
+	orbEnd=0;
+	orbFree=0;
+	for (int i=0; i<laserEnd; i++)lasers[i/56].ldamage[i%56]=0;
+	laserEnd=0;
+	for (int i=0; i<10; i++)utype[i]=0;
+	for (int i=0; i<12; i++)bage[i]=0;
+	for (int i=0; i<sparkEnd; i++)sparks[i/48].sage[i%48]=0;
+	sparkEnd=0;
+}
+
+void enterMode(int next) {
+	mode=next;
+	t=0;
+}
+
+void flight() {
+	clearActors();
+	px=160;
+	py=192;
+	inv=45;
+	turbo=0;
+	amplify=0;
+	burst=0;
+	charge=0;
+	locked=0;
+	cool=0;
+	beam=0;
+	strike=0;
+	firing=0;
+	swapToast=0;
+	missiles.clear();
+	warning=0;
+	phase=0;
+	enterMode(FLIGHT);
+	loadStage();
+}
+
+void newGame() {
+	int best=record;
+	score=0;
+	hull=5;
+	bombs=3;
+	gun=1;
+	ray=1;
+	useRay=0;
+	arc=1;
+	combo=1;
+	chain=0;
+	shuffleSeed=noiseValue(shuffleSeed^clock^record^7919);
+	shuffleRoute();
+	clock=0;
+	stage=0;
+	levelID=route[0];
+	kills=0;
+	parts=0;
+	grazes=0;
+	items=0;
+	zaps=0;
+	hits=0;
+	continues=0;
+	patternMask=0;
+	record=best;
+	enterMode(INTRO);
+}
+
+void spark(int x,int y,int c,int count) {
+	int added=0;
+	for (int i=0; i<96; i++) if (sparks[i/48].sage[i%48]==0) {
+		int r=noiseValue(clock+i*73)&2147483647;
+		if (i>=sparkEnd)sparkEnd=i+1;
+		sparks[i/48].sx[i%48]=x;
+		sparks[i/48].sy[i%48]=y;
+		sparks[i/48].svx[i%48]=waveCos(r&255,1+(r>>8)%4);
+		sparks[i/48].svy[i%48]=waveSin(r&255,1+(r>>8)%4);
+		sparks[i/48].sage[i%48]=5+(r>>18)%8;
+		sparks[i/48].scolor[i%48]=c;
+		added++;
+		if (added>=count) return;
+	}
+}
+
+void drop(int x,int y,int kind) {
+	for (int i=0; i<10; i++) if (utype[i]==0) {
+		ux[i]=x;
+		uy[i]=y;
+		utype[i]=kind;
+		uage[i]=0;
+		return;
+	}
+}
+
+void pickup(int kind) {
+	items++;
+	notice=kind;
+	toast=38;
+	score+=350;
+	if (kind==GUN) {
+		gun=clampi(gun+1,1,4);
+		if (gun==4)turbo=245;
+	}
+	if (kind==ENERGY) {
+		ray=min(ray+1,4);
+		if (ray==4)turbo=245;
+	}
+	if (kind==ARC) {
+		arc=clampi(arc+1,1,4);
+		if (arc==4)amplify=245;
+	}
+	if (kind==SHIELD)hull=clampi(hull+2,0,6);
+	if (kind==CELL)bombs=clampi(bombs+1,0,5);
+	spark(px,py,rgb(98,255,188),18);
+	sound(POWER);
+}
+
+void takeHit(int lethal) {
+	if (lethal==0&&(inv>0||burst>0))return;
+	if (lethal!=0)hull=1;
+	inv=67;
+	combo=1;
+	hits++;
+	hull--;
+	sound(IMPACT);
+	spark(px,py,rgb(255,80,33),24);
+	if (hull<=0) {
+		enterMode(LOST);
+		saveBest();
+	}
+}
+
+void hurt() {
+	takeHit(0);
+}
+
+void clearOrbs() {
+	missiles.clear();
+	for (int i=0; i<orbEnd; i++)orbs[i/59].oa[i%59]=0;
+	orbEnd=0;
+	orbFree=0;
+}
+
+void clearTargets() {
+	tanks.clear();
+	for (int i=0; i<22; i++) {
+		ehp[i]=0;
+		emark[i]=0;
+		eloot[i]=0;
+	}
+}
+
+void finishBoss() {
+	score+=12000;
+	beam=0;
+	strike=0;
+	firing=0;
+	warning=0;
+	charge=0;
+	locked=0;
+	clearOrbs();
+	clearTargets();
+	enterMode(VICTORY);
+}
+
+void damage(int id,int amount) {
+	if (id<0||id>=22||ehp[id]<=0) return;
+	if (id==0&&(ehp[1]>0||ehp[2]>0))amount=(amount+2)/3;
+	eflash[id]=3;
+	ehp[id]=max(0,ehp[id]-amount);
+	if (ehp[id]>0) return;
+	tanks.remove(id);
+	emark[id]=0;
+	kills++;
+	chain=55;
+	combo=min(12,combo+1);
+	score+=combo*(etype[id]>=5?500:65);
+	spark(ex[id],ey[id],rgb(255,140,50),etype[id]>=5?36:14);
+	if (eloot[id]>0)drop(ex[id],ey[id],eloot[id]);
+	sound(EXPLODE);
+	if (etype[id]==5)parts++;
+	if (id==0)finishBoss();
+}
+
+int enemySize(int kind) {
+	return kind>=6?39:kind>=3?20:kind==2?17:13;
+}
+
+// The fleet is orthographic, independent of the tilted scenery camera.
+// Projected Y = (5*z - 6*y)/8. The rotated hull fits within size pixels.
+// Include the shadow, glow and boss halo, plus the first movement step.
+int entryTop(int kind) {
+	int margin=kind>=5?28:16;
+	return -max(enemySize(kind),margin)-5;
+}
+
+void setEnemy(int id,int x,int y,int hp,int kind,int side,int loot) {
+	ex[id]=x;
+	ey[id]=min(y,entryTop(kind));
+	ebase[id]=x;
+	waypointY[id]=y;
+	elife[id]=hp;
+	ehp[id]=hp;
+	etype[id]=kind;
+	eage[id]=0;
+	eside[id]=side;
+	emark[id]=0;
+	eflash[id]=0;
+	eloot[id]=loot;
+}
+
+void orb(int x,int y,int a,int speed,int color,int spin,int kind) {
+	for (int i=orbFree; i<236; i++) if (orbs[i/59].oa[i%59]==0) {
+		orbFree=i+1;
+		if (i>=orbEnd)orbEnd=i+1;
+		orbs[i/59].ox[i%59]=x*256;
+		orbs[i/59].oy[i%59]=y*256;
+		orbs[i/59].ovx[i%59]=waveCos(a,speed*256);
+		orbs[i/59].ovy[i%59]=waveSin(a,speed*256);
+		orbs[i/59].oa[i%59]=1;
+		orbs[i/59].oc[i%59]=color;
+		orbs[i/59].ospin[i%59]=spin;
+		orbs[i/59].oage[i%59]=0;
+		orbs[i/59].okind[i%59]=kind;
+		return;
+	}
+}
+
+// Eight pages of the exact original interpolated sine wave (scale 65536).
+class WavePage {
+	int[] values;
+	WavePage(int base) {
+		values=new int[32];
+		for (int k=0;k<32;k++) {
+			int i=(base+k)/4,f=k%4;
+			values[k]=sineSample(i)*(4-f)+sineSample(i+1)*f;
+		}
+	}
+};
+WavePage[] waveTable=new WavePage[8];
+
+int aimAngle(int dx,int dy) {
+	int best=0,bestDot=-2147483647;
+	for (int a=0; a<256; a++) {
+		int d=waveTable[((a>>5)+2)&7].values[a&31]*dx/65536+waveTable[a>>5].values[a&31]*dy/65536;
+		if (d>bestDot) {
+			best=a;
+			bestDot=d;
+		}
+	}
+	return best;
+}
+
+void fan(int x,int y,int n,int step,int speed,int color,int bias) {
+	int angle=aimAngle(px-x,py-y)+bias;
+	for (int i=0; i<n; i++)orb(x,y,angle+(2*i-n+1)*step/2,speed,color,0,SMALL);
+}
+
+void circle(int x,int y,int n,int off,int speed,int color,int turn) {
+	for (int j=0; j<n; j++)orb(x,y,off+j*256/n,min(speed,2),color,turn,HEAVY);
+}
+
+int bossSpread(int s,int tm) {
+	int base=62;
+	s=s%4;
+	if (s==1)base=52;
+	if (s==2)base=70;
+	if (s==3)base=64;
+	return base+waveSin(tm*(s+2),s==2?15:7);
+}
+
+void duel() {
+	int tm=t,s=bossKind;
+	ex[0]=bossX+waveSin(tm*3,35);
+	ey[0]=min(bossY,entryTop(etype[0])+tm*2)+waveSin(tm*5,10);
+	ex[1]=ex[0]-bossSpread(s,tm);
+	ex[2]=ex[0]+bossSpread(s,tm);
+	ey[1]=ey[0]+waveSin(tm*6,13);
+	ey[2]=ey[0]-waveSin(tm*6,13);
+	if (tm<65) return;
+	int nextPhase=0;
+	if (ehp[0]*3<elife[0]*2)nextPhase++;
+	if (ehp[0]*3<elife[0])nextPhase++;
+	if (nextPhase>phase) {
+		phase=nextPhase;
+		score+=1800;
+		clearOrbs();
+		sound(ALARM);
+	}
+	int u=tm-65,step=u/132%4,k=u%132,pattern=(bossPattern+step*2)%8,x=ex[0],y=ey[0]+9;
+	patternMask=patternMask|(1<<pattern);
+	int speed=2+stage/3+phase/2;
+	// Teach one threat at a time before combining attacks in later fights.
+	if (stage==0) {
+		if (k%36==0)fan(x,y,3+phase*2,17,2,rgb(255,171,20),0);
+		return;
+	}
+	if (stage<3&&pattern==3)pattern=1;
+	if (stage>=2&&k%66==18)launchMissile(x,y);
+	if (stage>=3&&step==0&&k==6&&pattern!=3)warnLaser();
+	if (stage>=4&&step%2==1&&k==55)warnField();
+	if (stage>=6&&step%2==0&&k==76)warnField();
+	if (pattern==0&&k<104&&k%20==0)fan(x,y,7+phase*2,14,speed+1,rgb(150,122,255),k/20%2!=0?6:-6);
+	else if (pattern==1&&k<109&&k%7==0) {
+		circle(x-17,y,4+phase,k*2,speed,rgb(255,171,20),0);
+		circle(x+17,y,4+phase,-k*2,speed,rgb(150,122,255),0);
+	} else if (pattern==2&&k%31==0&&k<110) {
+		int gap=155+waveSin(u*2,94);
+		for (int j=8; j<320; j++) if (j%16==8&&absval(j-gap)>34-phase*5)orb(j,12,64,speed+1,rgb(105,250,255),0,0);
+		fan(x,y,3,21,speed+1,rgb(255,171,20),0);
+	} else if (pattern==3) {
+		if (k==0||k==62)warnLaser();
+		if (k%25==3)circle(x,y,16+phase*3,k*3,speed,rgb(150,122,255),0);
+	} else if (pattern==4&&k%22==0)circle(x,y,17+phase*3,k,speed+1,k%44!=0?rgb(255,171,20):rgb(150,122,255),k%44!=0?3:-3);
+	else if (pattern==5&&k%32==0) for (int j=0; j<9+phase; j++)orb(x,y,10+j*11,4,rgb(255,64,48),0,MINE);
+	else if (pattern==6&&k%12==0&&k<105) {
+		for (int d=-1; d<=1; d++) if (d!=0) for (int j=-2; j<=2; j++)
+		orb(x+d*63,y,64+d*(waveSin(u*3,92)+j*12),speed+1,d>0?rgb(105,250,255):rgb(150,122,255),0,0);
+	} else if (pattern==7&&k%28==0) {
+		for (int j=0; j<32; j++)orb(x,y,j*8+k*2,speed+waveSin(j*8*7,4),j%3!=0?rgb(150,122,255):rgb(255,171,20),0,0);
+	}
+}
+
+void weapon(int key) {
+	firing=useRay!=0&&(key&FIRE)!=0;
+	if (firing!=0)fireRay();
+	if (useRay==0&&(key&FIRE)!=0&&clock%(turbo>0?3:4)==0) {
+		sound(SHOT);
+		int spread=gun-1;
+		for (int j=-spread; j<=spread; j++) for (int i=0; i<112; i++) if (lasers[i/56].ldamage[i%56]==0) {
+			if (i>=laserEnd)laserEnd=i+1;
+			lasers[i/56].lx[i%56]=px+4*j;
+			lasers[i/56].ly[i%56]=py-9;
+			lasers[i/56].lvx[i%56]=j;
+			lasers[i/56].lvy[i%56]=-10;
+			lasers[i/56].ldamage[i%56]=j==0?3:2;
+			break;
+		}
+	}
+	if (laserEnd==0)return;
+	// Candidates stay in enemy slot order. Recheck health after each hit.
+	int targetCount=0;
+	for (int j=0;j<22;j++) if (ehp[j]>0&&ey[j]>=0) {
+		targets[targetCount]=j;
+		targetCount++;
+	}
+	for (int i=0; i<laserEnd; i++) if (lasers[i/56].ldamage[i%56]>0) {
+		local Lasers row=lasers[i/56];
+		int slot=i%56;
+		int x=row.lx[slot]+row.lvx[slot], y=row.ly[slot]+row.lvy[slot];
+		row.lx[slot]=x;
+		row.ly[slot]=y;
+		if (y<0||x<0||x>320||(missiles.end>0&&intercept(x,y)!=0)) {
+			row.ldamage[slot]=0;
+			continue;
+		}
+		for (int k=0;k<targetCount;k++) {
+			int j=targets[k];
+			if (ehp[j]<=0||absval(ey[j]-y)>=(etype[j]>=6?22:13))continue;
+			if (absval(ex[j]-x)>=(etype[j]>=6?25:etype[j]>=4?15:10))continue;
+			spark(x,y,rgb(147,255,255),2);
+			damage(j,row.ldamage[slot]);
+			row.ldamage[slot]=0;
+			break;
+		}
+	}
+	while (laserEnd>0&&lasers[(laserEnd-1)/56].ldamage[(laserEnd-1)%56]==0)laserEnd--;
+}
+
+void lockTargets(int locking) {
+	locked=0;
+	for (int i=0; i<22; i++) if (ehp[i]>0)locked+=emark[i];
+	if (locking!=0&&cool==0) {
+		charge=min(60,charge+1);
+		if (charge%3==1&&locked<2+2*arc) {
+			int aim=-1,best=1000000;
+			for (int i=0; i<22; i++) if (ehp[i]>0&&ey[i]>4&&ey[i]<py+22&&absval(ex[i]-px)<46+arc*20) {
+				int rank=absval(px-ex[i])+absval(py-ey[i])/3+emark[i]*500-(etype[i]==5?90:0);
+				if (rank<best) {
+					aim=i;
+					best=rank;
+				}
+			}
+			if (aim>=0) {
+				emark[aim]++;
+				locked++;
+				sound(PING);
+			}
+		}
+	}
+	if (charge>0&&(locking==0||charge==60)) {
+		int x=px,y=py,index=0;
+		for (int i=0; i<22; i++) if (ehp[i]>0&&emark[i]>0) {
+			if (index<12) {
+				bx[index]=x;
+				by[index]=y;
+				bux[index]=ex[i];
+				buy[index]=ey[i];
+				bage[index]=10;
+			}
+			x=ex[i];
+			y=ey[i];
+			damage(i,emark[i]*(10+arc*2+(amplify>0?6:0)));
+			emark[i]=0;
+			zaps++;
+			index++;
+		}
+		if (index>0) {
+			sound(THUNDER);
+			cool=amplify>0?9:18;
+		}
+		charge=0;
+		locked=0;
+	}
+}
+
+void saveBest() {
+	if (score>record) {
+		record=score;
+		saveSet(0,record);
+		saveSet(1,kills);
+		writeWords(2,hasRecord);
+		hasRecord=1;
+	}
+}
+
+void tickGame(int key) {
+	int edge=key&(previous^4095);
+	previous=key;
+	if (key<0) return;
+	if ((edge&PAUSE)!=0) {
+		if (mode==TITLE)stop=1;
+		else if (mode==DUEL||mode==FLIGHT)paused=1-paused;
+	}
+	if (paused!=0) {
+		if ((edge&NOVA)!=0) {
+			paused=0;
+			saveBest();
+			enterMode(TITLE);
+		}
+		return;
+	}
+	t++;
+	clock++;
+	for (int i=0; i<22; i++) if (eflash[i]>0)eflash[i]--;
+	for (int i=0; i<sparkEnd; i++) if (sparks[i/48].sage[i%48]>0) {
+		sparks[i/48].sage[i%48]--;
+		sparks[i/48].sx[i%48]+=sparks[i/48].svx[i%48];
+		sparks[i/48].sy[i%48]+=sparks[i/48].svy[i%48];
+	}
+	while (sparkEnd>0&&sparks[(sparkEnd-1)/48].sage[(sparkEnd-1)%48]==0)sparkEnd--;
+	for (int i=0; i<12; i++) if (bage[i]>0)bage[i]--;
+	if (mode==TITLE) {
+		if ((edge&FIRE)!=0) {
+			newGame();
+			previous=key;
+		}
+		return;
+	}
+	if (mode==INTRO) {
+		if (t>=240||(edge&FIRE)!=0)flight();
+		return;
+	}
+	if (mode==ENDING) {
+		if (t>=930||(t>90&&(edge&FIRE)!=0)) {
+			saveBest();
+			enterMode(RESULT);
+		}
+		return;
+	}
+	if (mode==RESULT) {
+		if (t>30&&(edge&FIRE)!=0)enterMode(TITLE);
+		return;
+	}
+	if (mode==LOST) {
+		if (t>22&&(edge&FIRE)!=0) {
+			continues++;
+			hull=5;
+			bombs=3;
+			score=0;
+			flight();
+		} else if ((edge&NOVA)!=0)enterMode(TITLE);
+		return;
+	}
+	if (mode==VICTORY) {
+		if (t%6==0&&t<66) {
+			sound(EXPLODE);
+			spark(160+waveSin(t*157,52),60+waveCos(t*81,25),rgb(255,130,44),18);
+		}
+		if (t>=128) {
+			if (stage==7)enterMode(ENDING);
+			else {
+				stage++;
+				levelID=route[stage];
+				hull=min(6,hull+2);
+				bombs=min(5,bombs+1);
+				flight();
+			}
+		}
+		return;
+	}
+	if (swapToast>0)swapToast--;
+	if ((edge&SWAP)!=0) {
+		useRay=1-useRay;
+		swapToast=24;
+		sound(PING);
+	}
+	if (inv>0)inv--;
+	if (cool>0)cool--;
+	if (toast>0)toast--;
+	if (chain>0) {
+		chain--;
+		if (chain==0)combo=1;
+	}
+	focus=(key&FOCUS)!=0;
+	int speed=focus!=0?2:4,dx=((key&RIGHT)!=0)-((key&LEFT)!=0),dy=((key&DOWN)!=0)-((key&UP)!=0);
+	if (dx!=0&&dy!=0&&focus==0)speed=3;
+	px=clampi(px+dx*speed,11,309);
+	py=clampi(py+dy*speed,29,222);
+	if ((edge&NOVA)!=0&&bombs>0&&burst==0) {
+		burst=32;
+		bombs--;
+		sound(THUNDER);
+	}
+	if (beam>0)beam--;
+	if (strike>0)strike--;
+	if (mode==FLIGHT) {
+		advanceWaves();
+		if (mode==DUEL) return;
+	} else if (mode==DUEL)duel();
+	if (burst>0) {
+		burst--;
+		clearOrbs();
+		inv=max(inv,8);
+		if (burst==24) for (int i=0; i<22; i++) if (ehp[i]>0&&ey[i]>=0)damage(i,88);
+	}
+	if (mode==VICTORY) return;
+	if (turbo>0)turbo--;
+	if (amplify>0)amplify--;
+	lockTargets(key&LOCK);
+	if (mode==VICTORY)return;
+	weapon(key);
+	if (mode==VICTORY) return;
+	updateHazards();
+	if (mode==LOST)return;
+	for (int i=0; i<orbEnd; i++) if (orbs[i/59].oa[i%59]>0) {
+		local Orbs row=orbs[i/59];
+		int slot=i%59;
+		int age=row.oage[slot]+1;
+		row.oage[slot]=age;
+		if (row.ospin[slot]!=0&&age<34) {
+			row.ovx[slot]-=row.ovy[slot]*row.ospin[slot]/256;
+			row.ovy[slot]+=row.ovx[slot]*row.ospin[slot]/256;
+		}
+		if (row.okind[slot]==MINE&&age==17) {
+			row.ovx[slot]/=5;
+			row.ovy[slot]/=5;
+		}
+		if (row.okind[slot]==MINE&&age==32) {
+			int a=aimAngle(px-row.ox[slot]/256,py-row.oy[slot]/256);
+			row.ovx[slot]=waveCos(a,495);
+			row.ovy[slot]=waveSin(a,495);
+		}
+		row.ox[slot]+=row.ovx[slot];
+		row.oy[slot]+=row.ovy[slot];
+		int x=row.ox[slot]/256,y=row.oy[slot]/256,dd=(px-x)*(px-x)+(py-y)*(py-y);
+		int reach=CORE+orbRadius(row.okind[slot]);
+		if (x< -9||x>329||y< -10||y>250||age>270)row.oa[slot]=0;
+		else if (dd<=reach*reach) {
+			hurt();
+			row.oa[slot]=0;
+		} else if (dd<(reach+6)*(reach+6)&&row.oa[slot]==1&&inv==0) {
+			row.oa[slot]=2;
+			grazes++;
+			score+=30;
+		}
+		if (row.oa[slot]==0&&i<orbFree)orbFree=i;
+		if (mode==LOST) return;
+	}
+	while (orbEnd>0&&orbs[(orbEnd-1)/59].oa[(orbEnd-1)%59]==0)orbEnd--;
+	for (int i=0; i<22; i++) if (ehp[i]>0&&tanks.items[i]==null&&(px-ex[i])*(px-ex[i])+(py-ey[i])*(py-ey[i])<(etype[i]>=6?441:169))hurt();
+	if (mode==LOST) return;
+	for (int i=0; i<10; i++) if (utype[i]>0) {
+		uage[i]++;
+		uy[i]+=uage[i]%3!=0;
+		int d=(ux[i]-px)*(ux[i]-px)+(uy[i]-py)*(uy[i]-py);
+		if (d<4096||uage[i]>96) {
+			ux[i]+=clampi(px-ux[i],-4,4);
+			uy[i]+=clampi(py-uy[i],-4,4);
+		}
+		if (d<256) {
+			pickup(utype[i]);
+			utype[i]=0;
+		} else if (uy[i]>250)utype[i]=0;
+	}
+}
+
+int main() {
+	for (int page=0;page<8;page++)waveTable[page]=new WavePage(page*32);
+	missiles=new Slots<Missile>(8);
+	tanks=new Slots<GroundTank>(22);
+	for (int i=0; i<4; i++)orbs[i]=new Orbs();
+	for (int i=0; i<2; i++)lasers[i]=new Lasers();
+	for (int i=0; i<2; i++)sparks[i]=new Sparks();
+	hasRecord=readWords(0)>0?1:0;
+	record=saveGet(0);
+	if (record<0)record=0;
+	previous=0;
+	mode=TITLE;
+	if (previewScene()>0) {
+		newGame();
+		// F6 previews the requested map at its numbered difficulty.
+		for (int i=0;i<8;i++)route[i]=i+1;
+		stage=clampi(previewScene()-1,0,7);
+		levelID=route[stage];
+		flight();
+	}
+	while (true) {
+		updateMusic();
+		if (wantsFrame(mode)!=0)render();
+		int key=inputFrame();
+		if (key<0) {
+			saveBest();
+			return 0;
+		}
+		tickGame(key);
+		if (clock%32==0&&paused==0)clearmem();
+		if (stop!=0) {
+			saveBest();
+			return 0;
+		}
+	}
+	return 0;
+}
